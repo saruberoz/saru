@@ -6,7 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import willy_rescue as r  # noqa: E402
+import saru_rescue as r  # noqa: E402
 
 LSBLK = {
     "blockdevices": [
@@ -75,11 +75,11 @@ class TestDisks(unittest.TestCase):
     def test_unlocked_luks_not_listed_as_locked(self):
         data = json.loads(json.dumps(LSBLK))
         data["blockdevices"][0]["children"][2]["children"] = [
-            {"name": "willy-crypt", "path": "/dev/mapper/willy-crypt", "size": 1, "fstype": "ext4",
+            {"name": "saru-crypt", "path": "/dev/mapper/saru-crypt", "size": 1, "fstype": "ext4",
              "mountpoint": None, "type": "crypt", "label": None, "uuid": "c", "tran": None, "rm": False}]
         linux, locked, _ = r.find_candidates(r.parse_lsblk(json.dumps(data)))
         self.assertEqual(locked, [])
-        self.assertIn("/dev/mapper/willy-crypt", [d["path"] for d in linux])
+        self.assertIn("/dev/mapper/saru-crypt", [d["path"] for d in linux])
 
 
 class TestBlkidFallback(unittest.TestCase):

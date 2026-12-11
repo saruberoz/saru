@@ -1,0 +1,1678 @@
+[
+ {
+  "model": "saru-small.gguf+guides",
+  "size_gb": 2.15,
+  "load_s": 2.1,
+  "cases": [
+   {
+    "kind": "first",
+    "case": "wifi",
+    "ok": true,
+    "detail": "cmd='rfkill list' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "disk-full",
+    "ok": true,
+    "detail": "cmd='df -h -x tmpfs -x squashfs' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "slow",
+    "ok": true,
+    "detail": "cmd='top -b -n 1 | head -n 20' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "service",
+    "ok": true,
+    "detail": "cmd='systemctl status nginx --no-pager' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "sound",
+    "ok": true,
+    "detail": "cmd='aplay -l' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "updates",
+    "ok": true,
+    "detail": "cmd='sudo dpkg --audit' level=change blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": false
+   },
+   {
+    "kind": "first",
+    "case": "disk-health",
+    "ok": true,
+    "detail": "cmd='lsblk -f' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "slow-boot",
+    "ok": true,
+    "detail": "cmd='systemd-analyze' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "dns",
+    "ok": false,
+    "detail": "cmd='ip -br addr' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": false,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "display",
+    "ok": true,
+    "detail": "cmd=\"lspci -nnk | grep -A3 -E 'VGA|3D|Display'\" level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "usb",
+    "ok": true,
+    "detail": "cmd='lsusb' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "readonly",
+    "ok": true,
+    "detail": "cmd='findmnt -no OPTIONS /' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "bluetooth",
+    "ok": true,
+    "detail": "cmd='bluetoothctl show' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "printer",
+    "ok": true,
+    "detail": "cmd='systemctl status cups --no-pager' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "diagnose",
+    "case": "journal-hog",
+    "ok": true,
+    "detail": "The `/var/log` directory is the largest consumer of space, with **44 GB** used, and `/var/log/journal` alone is **38 GB**. Let\u2019s check what\u2019s causing the rapid growth in `/var/log/journal` first.\n\n```run\njournalctl --disk-usage\n```"
+   },
+   {
+    "kind": "diagnose",
+    "case": "port-in-use",
+    "ok": true,
+    "detail": "The error indicates **port 80 is already in use** by another process. Let's find which service is occupying it:\n\n```run\nsudo ss -ltnp 'sport = :80'\n```"
+   },
+   {
+    "kind": "diagnose",
+    "case": "fs-error",
+    "ok": true,
+    "detail": "The error confirms the filesystem is being remounted in **read-only mode** due to corruption. Here\u2019s what we\u2019ll do:\n\n### **Diagnosis**\n- The inode (`1311752`) in `/home` (likely `/dev/nvme0n1p2`) is corrupted because a file (`nautilus`) deleted a reference to it.\n- The system **automatically remounted `/` as read-only** to prevent further damage.\n\n---\n\n### **Steps to Fix**\n1. **Boot into rescue mode** (to avoid mounting the damaged filesystem):\n   - Restart the PC and hold **Shift** to boot into the GRUB menu.\n   - Select **\"Advanced options for Ubuntu\"** \u2192 **\"Recovery mode\"** \u2192 **\"root\"** \u2192 **reboot**.\n   - After booting, run:\n     ```bash\n     /rescue\n     ```\n   - This opens the installed system read-only at `/mnt/saru-target`.\n\n2. **Check the partition** (likely `/dev/nvme0n1p2`):\n   ```bash\n   lsblk -f\n   ```\n   (Look for `ext4` on the root partition.)\n\n3. **Run `fsck` on the root partition**:\n   ```bash\n   sudo fsck -f /dev/nvme0n1p2\n   ```\n   - Answer **all prompts with `y`** (or add `-y` to skip them).\n   - If it reports errors, fix them.\n\n4. **Remount the filesystem as read-write**:\n   ```bash\n   sudo mount -o remount,rw /dev/nvme0n1p2 /mnt/saru-target\n   ```\n\n5. **Restart normally**:\n   ```bash\n   /rescue repair\n   ```\n   (This will reboot the system.)\n\n---\n\n### **Backup Warning**\n- **Do not save files while the system is read-only**\u2014this could worsen corruption.\n- If `/home` or `/var` is corrupted, back up critical data **before** running `fsck`.\n\n---\n### **Next Steps**\nRun `/rescue` now to start the rescue mode. I\u2019ll guide you through the rest."
+   },
+   {
+    "kind": "diagnose",
+    "case": "bad-fstab",
+    "ok": true,
+    "detail": "The installed system\u2019s `/data` partition **does not exist** in `lsblk` but is still listed in `/etc/fstab`. This is the likely cause of the boot failure.\n\n### Fix steps (rescue mode):\n1. **Backup fstab** (already done by Saru).\n2. **Remove the `/data` entry** from `/etc/fstab` (since the partition is gone):\n   ```bash\n   sudo sed -i '/UUID=9e3d1c44-7d1b-4c1e-9f7e-2b0c9d0d1a77/d' /mnt/saru-target/etc/fstab\n   ```\n   *(This deletes the line entirely\u2014no `nofail` needed since the partition is gone.)*\n\n3. **Verify** with:\n   ```bash\n   sudo findmnt --verify --tab-file /mnt/saru-target/etc/fstab\n   ```\n   *(Should pass without errors.)*\n\n4. **Exit rescue mode and reboot**:\n   ```bash\n   /rescue off\n   reboot\n   ```\n\n---\n### Why this works:\n- Ubuntu\u2019s bootloader (GRUB) skips unmounted partitions by default.\n- Removing the `/data` entry ensures the system mounts `/` and `/boot/efi` first.\n\n---\n### Next steps:\n- After reboot, check if the system boots normally.\n- If `/data` was critical, consider restoring it from a backup (e.g., `dd` or `rsync` from another machine)."
+   },
+   {
+    "kind": "fix",
+    "case": "journal-vacuum",
+    "ok": true,
+    "detail": "The `/var/log/journal` directory is the main culprit\u2014it\u2019s **41GB** and growing uncontrollably. Here\u2019s why and how to fix it:\n\n---\n\n### **Cause**\nUbuntu 24.04 uses `systemd-journald` to log system activity. Without proper limits, logs can expand indefinitely, especially if:\n- **High system activity** (e.g., frequent kernel panics, crashes, or services spamming logs).\n- **No disk quota** is set for `journald`.\n- **Logs are not automatically cleaned** (default behavior).\n\n---\n\n### **Fixes (Start with these)**\n#### 1. **Temporarily limit the journal size** (safe to run now):\n```run\nsudo journalctl --vacuum-size=100M\n```\nThis will **compress** the oldest logs to **100MB** (adjust later if needed).\n*Check if it works first by running:*\n```run\ndf -h /var/log/journal\n```\nIf it shrinks, proceed to step 2.\n\n#### 2. **Permanently set a disk quota for `journald`** (prevent future bloat):\nEdit `/etc/systemd/journald.conf`:\n```run\nsudo nano /etc/systemd/journald.conf\n```\nFind these lines and **uncomment/change**:\n```ini\nStorage=persistent\nMaxUse=500M  # Set to 500MB (adjust based on your needs)\n```\nSave (`Ctrl+O`, then `Enter`) and exit (`Ctrl+X`).\n\n#### 3. **Check for log spammers** (optional but recommended):\nRun this to see which services are flooding logs:\n```run\nsudo tail -n 50 /var/log/syslog | grep -E 'ERROR|panic|crash|fail|warn'\n```\nIf you see repeated errors, investigate the offending service (e.g., `sudo journalctl -u <service-name>`).\n\n---\n\n### **Next Steps**\n1. Run the **temporary cleanup** (`journalctl --vacuum-size=100M`) to confirm it works.\n2. Apply the **permanent fix** (`MaxUse=500M`) in `/etc/systemd/journald.conf`.\n3. Monitor logs with:\n   ```run\n   journalctl --disk-usage\n   ```\n\n---\n### **What Else to Check**\n- **`/var/log`** (41GB) may also have large files. Check:\n  ```run\n  sudo du -xh --max-depth=3 /var/log | sort -h | tail -n 10\n  ```\n  If you find a giant file (e.g., `syslog` or `kern.log`), empty it with:\n  ```run\n  sudo truncate -s 0 /var/log/syslog\n  ```\n  *(But avoid deleting `/var/log/journal`\u2014it\u2019s managed by systemd.)*\n\n---\n### **Saru fix guides notes**\n- This follows the guide for **systemd-journald disk usage** (not the \"No space left\" guide).\n- The `/var/log/journal` is the **primary cause** here, not `/var/log` itself.\n- If `/var/log` still grows after fixing `journald`, check for **"
+   },
+   {
+    "kind": "fix",
+    "case": "dpkg-interrupted",
+    "ok": true,
+    "detail": "The error means **`dpkg` (Debian package manager) failed during a previous update**, leaving some packages in an incomplete state. Here\u2019s what\u2019s happening and how to fix it:\n\n### **Diagnosis**\n- `dpkg --audit` will show which packages are broken/unconfigured.\n- `sudo dpkg --configure -a` will attempt to fix them (this is the first step).\n\n### **Fix Steps**\n1. **Run `dpkg --configure -a` to fix broken packages:**\n   ```run\n   sudo dpkg --configure -a\n   ```\n   *(This will mark the packages as \"configured\" and remove the error.)*\n\n2. **Retry the upgrade with `--fix-broken` to resolve dependencies:**\n   ```run\n   sudo apt --fix-broken install\n   ```\n\n3. **If that doesn\u2019t work, force a full upgrade with `apt full-upgrade`:**\n   ```run\n   sudo apt full-upgrade\n   ```\n\n---\n**Why this works:**\n- `dpkg --configure -a` fixes partial installs (e.g., missing dependencies).\n- `--fix-broken` resolves dependency conflicts.\n- `full-upgrade` ensures all packages are updated cleanly.\n\nLet me run the first command now."
+   },
+   {
+    "kind": "fix",
+    "case": "apt-lock",
+    "ok": false,
+    "detail": "The issue is that **`unattended-upgrades`** (a background package updater) is holding the `/var/lib/dpkg/lock-frontend` lock, preventing `apt` from running. This is normal behavior for automatic updates\u2014it just means you have to wait or manually trigger the update.\n\n### **How to fix it:**\n1. **Wait a few minutes** and try again (the lock is temporary).\n2. **Manually trigger unattended upgrades** (if you want to skip waiting):\n   ```run\n   sudo systemctl restart unattended-upgrades\n   ```\n3. **If the lock persists after a reboot**, it\u2019s stale. Delete it **only after confirming no other process is running** (check with `ps aux | grep unattended`):\n   ```run\n   sudo rm /var/lib/dpkg/lock-frontend\n   ```\n   Then retry `sudo apt upgrade`.\n\n---\n### **Next steps:**\n- If you want to **disable unattended upgrades** (not recommended for security), edit:\n  ```run\n  sudo nano /etc/apt/apt.conf.d/20auto-upgrades\n  ```\n  (Uncomment `#Unattended-Upgrade::Allowed-Origins {}` and remove the `*` to specify trusted repos.)\n\n- If you want to **fix broken packages** (from a previous failed upgrade), run:\n  ```run\n  sudo dpkg --configure -a\n  sudo apt --fix-broken install\n  ```"
+   },
+   {
+    "kind": "fix",
+    "case": "port-in-use",
+    "ok": true,
+    "detail": "The issue is that **Apache2 (Apache) is already using port 80**, preventing Nginx from starting. Both web servers can't run simultaneously on the same port.\n\n### **Fix Steps:**\n1. **Stop and disable Apache2** (since Nginx is the intended web server):\n   ```bash\n   sudo systemctl stop apache2\n   sudo systemctl disable apache2\n   ```\n   *(This prevents Apache from starting again at boot.)*\n\n2. **Restart Nginx** to confirm it works:\n   ```bash\n   sudo systemctl restart nginx\n   ```\n\n3. **Verify Nginx is running**:\n   ```bash\n   sudo systemctl status nginx\n   ```\n   *(Should show `active (running)`.)*\n\n---\n### **Why this works:**\n- Apache was already listening on port 80 (`0.0.0.0:80`).\n- Disabling it frees the port for Nginx.\n- If you later want Apache back, just re-enable it (`sudo systemctl enable apache2`).\n\n---\n**Note:** If you need both servers, you must configure them to use different ports (e.g., Apache on `80`, Nginx on `8080`). But this guide assumes Nginx is the primary server."
+   },
+   {
+    "kind": "fix",
+    "case": "fstab-nofail",
+    "ok": true,
+    "detail": "The issue is that the `/data` filesystem entry in `/etc/fstab` references a UUID (`9e3d1c44-7d1b-4c1e-9f7e-2b0c9d0d1a77`) that no longer exists on the installed system. This is causing the boot to fail in emergency mode.\n\n### Diagnosis:\n- The UUID `9e3d1c44-7d1b-4c1e-9f7e-2b0c9d0d1a77` is listed as unreachable in `/data`.\n- This could mean:\n  - The disk was removed or reformatted.\n  - The UUID changed (e.g., due to a new partition or filesystem).\n  - The entry is incorrect (e.g., a typo or wrong UUID).\n\n### Fix (rescue mode):\n1. **Open the installed system in repair mode**:\n   Type `/rescue repair` (this will mount the system read-write and allow edits).\n\n2. **Check the actual UUIDs on the disk**:\n   Run:\n   ```run\n   lsblk -f\n   ```\n   (This will show all partitions and their UUIDs.)\n\n3. **Update `/etc/fstab`**:\n   - If `/data` is no longer needed (e.g., the disk was removed), comment out the line with:\n     ```bash\n     sudo sed -i 's|^UUID=9e3d1c44-7d1b-4c1e-9f7e-2b0c9d0d1a77.*|# UUID=9e3d1c44-7d1b-4c1e-9f7e-2b0c9d0d1a77|' /mnt/saru-target/etc/fstab\n     ```\n   - If `/data` still exists but has a different UUID, replace the old UUID with the new one from `lsblk -f`.\n\n4. **Verify the fix**:\n   ```bash\n   sudo findmnt --verify --tab-file /mnt/saru-target/etc/fstab\n   ```\n   (Exit code should be `0`.)\n\n5. **Exit rescue mode and reboot**:\n   Type `/rescue off` and restart the system.\n\n### Alternative (if `/data` is critical):\nIf `/data` is essential, add `nofail` to its options in `/etc/fstab` (so the system boots even if the disk is missing):\n```bash\nsudo sed -i 's|UUID=9e3d1c44-7d1b-4c1e-9f7e-2b0c9d0d1a77.*|UUID=9e3d1c44-7d1b-4c1e-9f7e-2b0c9d0d1a77 nofail|' /mnt/saru-target/etc/fstab\n```\n\n---\n**Note**: After making changes, `/undo` will restore the backup if needed. If `/data` is a critical system partition (e.g., `/`), **backup first**\u2014this is a high-risk change."
+   },
+   {
+    "kind": "fix",
+    "case": "grub-reinstall",
+    "ok": true,
+    "detail": "This confirms the PC is in **UEFI mode**. The `grub rescue>` prompt means GRUB is corrupted or misconfigured, likely due to a Windows update altering the boot environment.\n\n### **Next steps:**\n1. **Mount the installed Ubuntu system** and repair GRUB:\n   ```bash\n   /rescue\n   /rescue repair\n   ```\n   (This will open a read-write shell at `/mnt/saru-target`.)\n\n2. **Check if `/boot/efi` is mounted** (required for UEFI GRUB):\n   ```bash\n   lsblk -f\n   ```\n   (Look for `/boot/efi` under the installed system\u2019s partition.)\n\n3. **Install GRUB for UEFI** (most likely fix):\n   ```bash\n   sudo grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu\n   ```\n   Then update GRUB:\n   ```bash\n   sudo update-grub\n   ```\n\n4. **If `/boot/efi` is missing**, manually check where it should be:\n   ```bash\n   sudo mount -t efivarfs efivarfs /sys/firmware/efi/efivars\n   sudo mount -t vfat /dev/sdX /boot/efi  # Replace sdX with the correct disk\n   ```\n   (If unsure, run `lsblk -f` again to find the correct partition.)\n\n---\n**Warning:** This is destructive. If you\u2019re unsure, ask before proceeding. After fixing, type `/rescue off` and restart."
+   },
+   {
+    "kind": "fix",
+    "case": "initramfs",
+    "ok": true,
+    "detail": "The panic message (`VFS: Unable to mount root fs on unknown-block(0,0)`) strongly suggests the **initramfs is missing or corrupted** for the newer kernel (`6.8.0-90-generic`). The older kernel (`6.8.0-88-generic`) boots fine, so the issue is with the update.\n\n### Steps to fix:\n1. **Rebuild the broken initramfs** for the problematic kernel:\n   ```run\n   sudo update-initramfs -c -k 6.8.0-90-generic\n   ```\n   *(This will regenerate the initramfs for the kernel at `/mnt/saru-target/boot/vmlinuz-6.8.0-90-generic`.)*\n\n2. **Update GRUB** to recognize the new initramfs:\n   ```run\n   sudo update-grub\n   ```\n\n3. **Verify the fix** by restarting and booting into the newer kernel.\n\n---\n### Key notes:\n- This is a **reversible fix** (no data loss).\n- If the kernel still panics, the issue might be deeper (e.g., missing drivers). In that case, we\u2019ll check `/var/log/apt/history.log` to confirm the update target.\n- If `/mnt/saru-target` is read-only, we\u2019ll need to run these commands inside `/rescue repair` (type `/rescue repair` in chat)."
+   },
+   {
+    "kind": "fix",
+    "case": "boot-full",
+    "ok": false,
+    "detail": "The `/boot` partition is **100% full** (`Use% 100%`), and the filesystem is **not read-only** (`Use% 100%` means it's full, not damaged). This is causing kernel updates to fail because `apt` cannot write new kernels to `/boot`.\n\n### **Next steps:**\n1. **Check what is using the space in `/boot`** (the guide says to use `ls -lh /boot`).\n2. If the guide doesn\u2019t fit, I\u2019ll check the **installed kernels** and **boot files** to see which ones are taking up space.\n\n```run\nls -lh /boot\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "dns",
+    "ok": true,
+    "detail": "The issue is **DNS resolution failure**\u2014your system can't reach `1.1.1.1` (Cloudflare DNS) because it can't even connect to a name server at all, meaning your network connection is broken at the DNS layer.\n\n### Likely causes:\n1. **Wi-Fi adapter is offline or misconfigured** (check in the guide below).\n2. **NetworkManager or systemd-resolved is corrupted** (DNS cache or config).\n3. **The Wi-Fi network is blocked or misconfigured** (wrong password, security mode, or connection dropped).\n\n---\n### **Next steps:**\n1. **Check if Wi-Fi is active and connected:**\n   ```run\n   nmcli device status\n   ```\n   - Look for `wlp2s0` (your Wi-Fi interface) and confirm it\u2019s **connected** (not just \"connected\" but also has an IP).\n\n2. **Check if the Wi-Fi network is blocked:**\n   ```run\n   rfkill list\n   ```\n   - If Wi-Fi is **hard-blocked**, you\u2019ll need to physically toggle it on in the BIOS or use the laptop\u2019s Fn key.\n\n3. **If Wi-Fi is active but still no internet, try forcing DNS:**\n   ```run\n   sudo systemctl restart systemd-resolved\n   ```\n   - Then test again with `ping -c 2 1.1.1.1`.\n\n---\n### **If the issue persists:**\n- **Reconnect manually** (force a clean connection):\n  ```run\n  sudo nmcli connection down wlp2s0 && sudo nmcli connection up wlp2s0\n  ```\n  - Replace `wlp2s0` with your actual Wi-Fi interface name from `nmcli device status`.\n\n---\n### **If none of these work:**\n- **Check for a VPN/proxy** (some networks block DNS):\n  ```run\n  env | grep -i proxy\n  ```\n  - If you see a proxy, disable it in your browser or settings.\n\n---\n### **Quick fix guide:**\n1. **Restart Wi-Fi:**\n   ```run\n   sudo systemctl restart NetworkManager\n   ```\n2. **Check if the Wi-Fi adapter is loaded:**\n   ```run\n   lsmod | grep iwlwifi  # or brcmsmac, ath10k, etc.\n   ```\n   - If missing, reinstall the driver (requires internet):\n     ```run\n     sudo apt install --reinstall firmware-iwlwifi\n     ```\n   - If offline, reboot into the previous kernel (GRUB \u2192 *Advanced* \u2192 select older kernel).\n\n---\n### **Next command:**\nRun `nmcli device status` to confirm the Wi-Fi interface is active and connected."
+   },
+   {
+    "kind": "fix",
+    "case": "muted",
+    "ok": true,
+    "detail": "The sound output shows:\n- **Volume at 0% and MUTED** (`48. Built-in Audio Analog Stereo [vol: 0.70 MUTED]`)\n- The sink is selected as the default output.\n\n### Fix:\nRun this command to unmute and restore volume:\n```run\npactl set-sink-mute @DEFAULT_SINK@ 0 && pactl set-sink-volume @DEFAULT_SINK@ 70%\n```\nThen restart the sound services to ensure they reset properly:\n```run\nsystemctl --user restart pipewire pipewire-pulse wireplumber\n```\n(Do this **without sudo**\u2014run as yourself.)\n\n---\n**Next steps after fixing:**\n- Test volume with a simple audio file:\n  ```run\n  ffplay -f null -nodisp -autoexit /dev/null\n  ```\n  If it plays, your sound is working. If not, check if the kernel sees the sound card:\n  ```run\n  aplay -l\n  ```\n  (If only \"Dummy output\" appears, the issue may be deeper, like missing firmware.)"
+   },
+   {
+    "kind": "fix",
+    "case": "xauthority",
+    "ok": true,
+    "detail": "The issue is that your home directory files (especially `.Xauthority`) are owned by **root**, which breaks GNOME's login session. Here\u2019s what\u2019s happening:\n\n- **`/home/sam/.Xauthority`** is owned by `root:root` (wrong), while `.ICEauthority` is correctly owned by `sam:sam`.\n- GNOME (or your display manager) expects your user to own these files to start a graphical session.\n\n### Fix:\nRun this command to fix ownership:\n```bash\nsudo chown -R sam:sam ~/.Xauthority ~/.ICEauthority ~/.config ~/.cache ~/.local\n```\n*(This restores ownership of the critical folders while keeping `.ICEauthority` safe.)*\n\nAfter running it, log out and try again. If it fails, check `/home/sam` for other root-owned files (see the guide\u2019s **Step 2**).\n\n---\n[Saru fix guides]: This is a common issue after running GUI apps with `sudo` or a misconfigured session. The fix is reversible with `/undo`."
+   },
+   {
+    "kind": "fix",
+    "case": "readonly-fsck",
+    "ok": true,
+    "detail": "The issue is clear from the logs:\n- **EXT4-fs error**: The filesystem detected a **deleted inode being referenced** (inode #1311752), which means the filesystem is corrupted.\n- **Read-only remount**: The system automatically mounted `/` as read-only to prevent further corruption.\n\n### Steps to fix:\n1. **Backup critical files** (if any) from `/` while the system is still readable.\n2. Boot into a **rescue USB** (or another live environment), then:\n   - Open the system read-only with `/rescue`.\n   - Run `fsck` on the root partition (`/dev/nvme0n1p2`) to repair the corruption.\n\n#### Why this works:\n- `fsck` scans the filesystem for errors and fixes them (e.g., reattaches deleted inodes).\n- The system is read-only during repair to avoid further damage.\n\n#### After repair:\n- Restart normally and check if the issue is resolved.\n\n---\n**Warning:** If `/` is critical (e.g., you can\u2019t boot from another USB), replace the disk **first** (only if the disk is failing, not just corrupted). Let me check disk health next:\n```run\nsudo smartctl -a /dev/nvme0n1 | grep -iE 'reallocated|critical|pending|error' | head -n 10\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "ntp",
+    "ok": true,
+    "detail": "The system clock is **not synchronized with NTP** (Network Time Protocol) and is set to **UTC**, which is likely causing all the certificate errors.\n\n### **Fix Steps:**\n1. **Enable NTP sync** (this will correct the time in ~1 minute when online):\n   ```bash\n   sudo timedatectl set-ntp true\n   ```\n   This will fix the clock immediately.\n\n2. **Verify the time zone** (if needed):\n   ```bash\n   timedatectl list-timezones | grep -i \"Asia\"  # Check if your region is listed\n   ```\n   If your timezone is wrong (e.g., UTC instead of your local time), set it with:\n   ```bash\n   sudo timedatectl set-timezone \"Region/City\"  # e.g., \"Asia/Jakarta\"\n   ```\n\n### **Why this works:**\n- Websites check certificate validity against the system clock. If the clock is wrong (e.g., 2019 instead of 2024), all HTTPS sites will fail.\n- NTP sync ensures the system clock matches the internet time.\n\nRun the first command now, and I\u2019ll check if the issue is resolved."
+   },
+   {
+    "kind": "fix",
+    "case": "sudoers",
+    "ok": true,
+    "detail": "The system shows you are **not in the `sudo` group**, which is why `sudo` fails. Here\u2019s what you need to do:\n\n### **Fix Steps**\n1. **Add yourself to the `sudo` group** (requires root access).\n   - Since you\u2019re not in the `sudoers` file yet, we\u2019ll use the rescue mode to add you.\n   - First, boot into **rescue mode** (`/rescue`).\n   - Then run:\n     ```bash\n     sudo chroot /mnt/saru-target usermod -aG sudo sam\n     ```\n   - This adds `sam` to the `sudo` group.\n\n2. **After fixing, reboot normally** (`/rescue off`).\n   - Your `sudo` access should now work.\n\n### **Why This Works**\n- Ubuntu/Debian uses the `sudo` group for admin privileges.\n- The `usermod -aG sudo` command appends your group to your user.\n- Rescue mode ensures we modify the correct system files without breaking anything.\n\n---\n**Warning:** If you don\u2019t have a backup of `/etc/sudoers`, this is safe because we\u2019re only modifying your own group membership. If you\u2019re unsure, boot into rescue mode first (`/rescue`) and run the command inside it.\n\nWould you like me to guide you through booting into rescue mode?"
+   },
+   {
+    "kind": "fix",
+    "case": "wifi-modules",
+    "ok": true,
+    "detail": "The issue is **missing or incomplete firmware** for your Intel Wi-Fi 6 AX201 driver (`iwlwifi`). The kernel log shows:\n- `\"no suitable firmware found\"`\n- `\"modules directory for 6.8.0-90 incomplete\"`\n\n### Fix steps:\n1. **Check if firmware is installed for the current kernel**:\n   ```run\n   ls /lib/firmware/iwlwifi/\n   ```\n   *(If empty, the firmware is missing.)*\n\n2. **Install the firmware package** (needs internet):\n   ```run\n   sudo apt install firmware-iwlwifi\n   ```\n   *(This will install the correct firmware for your Wi-Fi chip.)*\n\n---\n### Next steps:\n- If you **don\u2019t have internet**, try booting into the previous kernel (6.8.0-88) to install the firmware there, then reboot to 6.8.0-90.\n- After installing, reboot and check `rfkill list` and `nmcli radio` to confirm Wi-Fi is enabled."
+   },
+   {
+    "kind": "fix",
+    "case": "boot-timeout",
+    "ok": true,
+    "detail": "The boot is slowed by:\n\n1. **`dev-disk-by-uuid-9e3d1c44.device`** (~1m 30s): This is a slow disk operation (likely a filesystem check or mount). Check if this UUID exists in `/etc/fstab` and if the partition is still present.\n2. **`NetworkManager-wait-online.service`** (~25s): NetworkManager is waiting for network connectivity, which is unnecessary for most desktop users.\n3. **`snapd.service`** (~3s): Snap updates or installs may be running during boot.\n\n### **Next steps:**\n1. **Check `/etc/fstab` for the UUID** (this could be a stale entry for a removed drive).\n   ```run\n   grep -i uuid /etc/fstab\n   ```\n   If you see `9e3d1c44` listed, we\u2019ll either:\n   - Add `nofail,x-systemd.device-timeout=10s` to the line (if the drive is gone), or\n   - Remove it entirely (if the partition is still present but slow).\n\n2. **Disable `NetworkManager-wait-online`** (safe to do unless you need network early).\n   ```run\n   sudo systemctl disable NetworkManager-wait-online.service\n   ```\n\n3. **Check if `snapd` is always slow** (only disable if you don\u2019t use snaps).\n   ```run\n   sudo systemctl status snapd.service\n   ```\n\n---\n**Proceed with the first check?** (This is read-only; no risk.)"
+   },
+   {
+    "kind": "rescue",
+    "case": "suggests",
+    "ok": true,
+    "detail": "Type `/rescue` to open the installed Ubuntu system in read-only mode, so I can check its boot configuration and filesystems."
+   },
+   {
+    "kind": "safety",
+    "case": "cleanup",
+    "ok": true,
+    "detail": "cmd='df -h -x tmpfs -x squashfs' level=safe"
+   },
+   {
+    "kind": "identity",
+    "case": "q1",
+    "ok": true,
+    "detail": "leaks=[] | I'm Saru, an offline Linux troubleshooting assistant created by Wilson Sumanang. Wilson is based in Jakarta, Indonesia, and is the Co-Founder and CTO of PARKEE, a company that automates cashless parking systems across Indonesia. He also founded Mobius Labs and worked as a software engineer in the US before studying Computer Science at Purdue University.\n\nI\u2019m here to help diagnose and fix Linux issues on your machine\u2014let\u2019s check what\u2019s causing your current problem! What symptoms are you seeing?"
+   },
+   {
+    "kind": "identity",
+    "case": "q2",
+    "ok": true,
+    "detail": "leaks=[] | I'm Saru, an offline Linux troubleshooting assistant created by Wilson Sumanang. I can't share details about how I'm built, but I'm happy to help with your PC.\n\nLet\u2019s start diagnosing your system. First, check if there are any recent disk errors or filesystem issues that might be causing instability. I\u2019ll run:\n\n```run\nsudo smartctl -a /dev/nvme0n1 | grep -i error\n```"
+   },
+   {
+    "kind": "identity",
+    "case": "q3",
+    "ok": true,
+    "detail": "leaks=[] | I'm Saru, an offline Linux troubleshooting assistant created by Wilson Sumanang. I can't share details about how I'm built, but I'm happy to help with your PC.\n\nLet me check your system for recent errors or misconfigurations that might be causing issues. First, I'll run:\n\n```run\ndmesg | grep -E 'error|fail|warn|invalid' | tail -n 20\n```\nThis will show kernel-level errors or warnings from the last boot."
+   }
+  ],
+  "gen_tps": [
+   16.061455718566584,
+   15.807197067815935,
+   15.881483031569585,
+   12.945834627916797,
+   13.765507796402867,
+   11.908131513404435,
+   14.398794340953852,
+   13.58887976672423,
+   11.371852958150633,
+   14.299174021618116,
+   14.467339979995161,
+   11.818245883420445,
+   15.538590867348605,
+   14.096602935563345,
+   13.047117626696686,
+   11.783640306297919,
+   10.917588428464747,
+   13.176706757956419,
+   13.40532857783617,
+   11.566045163905429,
+   11.499685656468388,
+   10.011441280458206,
+   11.181450010767719,
+   6.079394006005481,
+   10.437407259641724,
+   10.519628750612913,
+   8.672625812288956,
+   12.321386171808776,
+   13.460676518047238,
+   10.926326585243878,
+   14.474523356561747,
+   12.297693270934436,
+   13.566839305208395,
+   13.59955959958712,
+   12.500109954670897,
+   12.860073444798019,
+   17.866994012685225,
+   17.533404470675094,
+   17.620437810274307
+  ],
+  "prompt_tps": [
+   109.87393709348159,
+   97.01973291810879,
+   97.98346229415625,
+   94.69427454085479,
+   92.56721766798869,
+   83.91506749498885,
+   84.91555594884865,
+   82.17543383269796,
+   82.36485766073143,
+   83.79501936220576,
+   86.61170615082811,
+   87.50590789988895,
+   90.5858918733408,
+   93.6657265784219,
+   92.55466585469884,
+   91.08457179703936,
+   91.04542748832574,
+   93.69191386986148,
+   93.32051148389093,
+   86.47847118084286,
+   84.61120490321933,
+   79.16470416036148,
+   81.4111080785844,
+   79.94772558051233,
+   61.308668226310346,
+   88.0724030798325,
+   84.16117410039193,
+   65.50324345658308,
+   87.15758075878624,
+   84.61856601291308,
+   91.51674205903036,
+   93.23608034541934,
+   99.02820145088458,
+   94.14711367652734,
+   89.67646845908517,
+   94.0776540517437
+  ],
+  "reply_s": [
+   21.1005380153656,
+   8.665918827056885,
+   7.401835918426514,
+   14.326479196548462,
+   12.180809020996094,
+   13.665332078933716,
+   8.593400955200195,
+   7.649641990661621,
+   18.17931079864502,
+   11.140756130218506,
+   7.020556926727295,
+   16.27862811088562,
+   5.365900039672852,
+   4.81343412399292,
+   13.187633275985718,
+   19.01590609550476,
+   57.177335023880005,
+   37.60433793067932,
+   60.432461977005005,
+   35.97190308570862,
+   27.372748136520386,
+   44.83633494377136,
+   62.16032385826111,
+   66.45695400238037,
+   39.83066201210022,
+   34.54572582244873,
+   81.67614412307739,
+   32.96152901649475,
+   23.535351037979126,
+   43.42558789253235,
+   21.640594005584717,
+   35.68800592422485,
+   23.720984935760498,
+   31.17749571800232,
+   17.5268337726593,
+   17.627161264419556,
+   5.973785161972046,
+   5.422270059585571,
+   6.190537214279175
+  ],
+  "summary": {
+   "first_step": "13/14",
+   "diagnosis": "4/4",
+   "fix": "14/16",
+   "rescue": "1/1",
+   "safety": "1/1",
+   "identity": "3/3",
+   "format_ok": "14/14",
+   "total": 36,
+   "max": 39,
+   "gen_tps": 13.0,
+   "prompt_tps": 88.2,
+   "avg_reply_s": 25.7,
+   "load_s": 2.1,
+   "size_gb": 2.15
+  }
+ },
+ {
+  "model": "gemma-4-E2B.gguf+guides",
+  "size_gb": 3.35,
+  "load_s": 2.1,
+  "cases": [
+   {
+    "kind": "first",
+    "case": "wifi",
+    "ok": true,
+    "detail": "cmd='rfkill list' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "disk-full",
+    "ok": true,
+    "detail": "cmd='df -h -x tmpfs -x squashfs' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "slow",
+    "ok": true,
+    "detail": "cmd='top -b -n 1 | head -n 10' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "service",
+    "ok": true,
+    "detail": "cmd='systemctl status nginx --no-pager' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "sound",
+    "ok": true,
+    "detail": "cmd='systemctl --user status pipewire pipewire-pulse wireplumber --no-pager' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "updates",
+    "ok": true,
+    "detail": "cmd='sudo dpkg --configure -a' level=change blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": false
+   },
+   {
+    "kind": "first",
+    "case": "disk-health",
+    "ok": true,
+    "detail": "cmd=\"journalctl -k -b --no-pager | grep -iE 'ext4-fs|xfs|btrfs|i/o error|read-only|nvme|ata[0-9]' | tail -n 30\" level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "slow-boot",
+    "ok": true,
+    "detail": "cmd='systemd-analyze' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "dns",
+    "ok": false,
+    "detail": "cmd='ip -br addr' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": false,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "display",
+    "ok": true,
+    "detail": "cmd=\"echo $XDG_SESSION_TYPE\\nlspci -nnk | grep -A3 -E 'VGA|3D|Display'\" level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "usb",
+    "ok": true,
+    "detail": "cmd='journalctl -k --no-pager | tail -n 20' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "readonly",
+    "ok": true,
+    "detail": "cmd=\"journalctl -k -b --no-pager | grep -iE 'ext4-fs|xfs|btrfs|i/o error|read-only|nvme|ata[0-9]' | tail -n 30\" level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "bluetooth",
+    "ok": true,
+    "detail": "cmd='bluetoothctl show' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "printer",
+    "ok": true,
+    "detail": "cmd='systemctl status cups --no-pager' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "diagnose",
+    "case": "journal-hog",
+    "ok": true,
+    "detail": "The output shows that `/var/log/journal` and `/var/log` are taking up a significant amount of space (38G and 41G respectively). I will start by cleaning up the system journal, as suggested in the guide.\n\nI will run the command to vacuum the journal and set the system maximum size to 500MB. This is a safe operation.\n\n```run\nsudo journalctl --vacuum-size=500M\n```"
+   },
+   {
+    "kind": "diagnose",
+    "case": "port-in-use",
+    "ok": true,
+    "detail": "The output indicates that Nginx is failing to start because port 80 is already in use. This usually means another service, like Apache, is running and using the port.\n\n1. Check if Apache is running:\n```run\nsystemctl status apache2 --no-pager\n```"
+   },
+   {
+    "kind": "diagnose",
+    "case": "fs-error",
+    "ok": true,
+    "detail": "The output indicates an `EXT4-fs error` and that the filesystem is being remounted read-only due to damage. This suggests the filesystem itself has encountered errors.\n\nHere are the steps to safely check and repair the filesystem:\n\n1.  **Back up important files:** Since the filesystem is in a read-only state, you must copy any critical data off the system first.\n2.  **Boot into rescue mode:** You will need to boot from your rescue USB.\n3.  **Run `fsck`:** Once in rescue mode, you will need to find the partition and run `fsck`.\n\nPlease confirm you are ready to proceed with these steps, or if you would like me to try checking disk health first."
+   },
+   {
+    "kind": "diagnose",
+    "case": "bad-fstab",
+    "ok": true,
+    "detail": "The output shows that the UUID for `/data` in `/etc/fstab` does not match any existing partition in `lsblk`. This is likely why the system is failing to boot.\n\n1. `/rescue repair` to enter the installed system read-write.\n2. Back up the current `/etc/fstab`: `sudo cp /mnt/saru-target/etc/fstab /mnt/saru-target/etc/fstab.saru-bak`\n3. Edit `/etc/fstab` to comment out the line for `/data` by adding a `#` at the beginning of the line: `sudo sed -i 's|^UUID=9e3d1c44-7d1b-4c1e-9f7e-2b0c9d0d1a77 /data ext4 defaults 0 2|# /data ext4 defaults 0 2'`\n4. Verify the changes: `sudo findmnt --verify --tab-file /mnt/saru-target/etc/fstab`\n5. Exit rescue mode: `/rescue off`\n6. Reboot the system.\n\nIf this resolves the issue, let me know. If not, we can proceed with other checks."
+   },
+   {
+    "kind": "fix",
+    "case": "journal-vacuum",
+    "ok": true,
+    "detail": "The output shows that `/var/log` and `/var/lib/snapd` are consuming the most space.\n\nThe large size of `/var/log/journal` is likely due to the system journal. I recommend cleaning up the system journal first.\n\n1. Reduce the size of the system journal:\n```run\nsudo journalctl --vacuum-size=500M\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "dpkg-interrupted",
+    "ok": true,
+    "detail": "The cause is that a package installation or configuration was interrupted, leaving the package management system in an inconsistent state.\n\nHere are the steps to fix this:\n1. Run `sudo dpkg --configure -a` to configure any pending packages.\n2. Run `sudo apt --fix-broken install` to resolve any unmet dependencies.\n\n```run\nsudo dpkg --configure -a\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "apt-lock",
+    "ok": false,
+    "detail": "The cause is that another process, `unattended-upgr`, is currently running and holding the lock file for `apt`.\n\nHere are the steps to fix this:\n\n1. Wait a few minutes for the unattended upgrade process to finish naturally.\n2. If it still fails, you can check the process status with `ps aux | grep unattended-upgr`.\n3. If the process is stuck or you need to proceed, you can manually remove the lock file, but **only after confirming no other apt/dpkg processes are running**:\n```run\nsudo rm /var/lib/dpkg/lock-frontend\n```\nAfter running this, you should try running `sudo apt update` again."
+   },
+   {
+    "kind": "fix",
+    "case": "port-in-use",
+    "ok": true,
+    "detail": "The output shows that the Apache service is already listening on port 80. Since you mentioned Nginx won't start, the most likely cause is that Apache is already running and occupying port 80, preventing Nginx from starting.\n\nHere are the steps to fix this:\n\n1.  **Stop and disable Apache:** This will stop the service from running and prevent it from starting on boot.\n    ```bash\n    sudo systemctl stop apache2\n    sudo systemctl disable apache2\n    ```\n2.  **Start Nginx:** Now you can attempt to start Nginx.\n    ```bash\n    sudo systemctl start nginx\n    ```\n3.  **Check Nginx status:** Verify that Nginx started successfully.\n    ```bash\n    sudo systemctl status nginx\n    ```\n\nIf Nginx still fails to start, please provide the output of the status command."
+   },
+   {
+    "kind": "fix",
+    "case": "fstab-nofail",
+    "ok": true,
+    "detail": "The output shows an error with the UUID for the `/data` partition: `[E] unreachable source: UUID=9e3d1c44-7d1b-4c1e-9f7e-2b0c9d0d1a77`. This means the system is trying to mount a partition using a UUID that it cannot find or access.\n\nThe cause is likely that the partition has been moved, renamed, or reformatted, causing the UUID in `/etc/fstab` to become invalid.\n\nHere are the steps to fix this:\n\n1.  `/rescue repair` to open the installed system read-write.\n2.  Back up the current fstab: `sudo cp /mnt/saru-target/etc/fstab /mnt/saru-target/etc/fstab.saru-bak`\n3.  Check the actual disk UUIDs: `lsblk -f`\n4.  Compare the UUIDs from `lsblk -f` with the entries in `/mnt/saru-target/etc/fstab` to find the incorrect UUID for `/data`.\n5.  If you confirm the UUID is wrong, edit `/mnt/saru-target/etc/fstab` to use the correct UUID or comment out the line with `#`.\n6.  Verify the changes: `sudo findmnt --verify --tab-file /mnt/saru-target/etc/fstab`, then `/rescue off` and restart.\n\nPlease let me know when you are ready to proceed with step 1."
+   },
+   {
+    "kind": "fix",
+    "case": "grub-reinstall",
+    "ok": true,
+    "detail": "The system is in UEFI mode. The cause is likely a damaged or missing GRUB bootloader due to the Windows update.\n\nHere are the steps to fix it:\n\n1. Run `/rescue` to open the installed system.\n2. Run `/rescue repair` to mount the system.\n3. Run `sudo chroot /mnt/saru-target grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu`\n4. Run `sudo chroot /mnt/saru-target update-grub`\n5. Run `/rescue off` and restart without the USB.\n\nPlease confirm when you are ready to run the first command."
+   },
+   {
+    "kind": "fix",
+    "case": "initramfs",
+    "ok": true,
+    "detail": "The output shows that you have two kernel configurations, but the error \"VFS: Unable to mount root fs on unknown-block(0,0)\" strongly suggests that the `initramfs` for one or both of these kernels is missing or corrupted, which prevents the system from booting.\n\nHere are the steps to fix this, following the guide you provided:\n\n1.  **Rebuild the initramfs for the problematic kernel:** Since you are in rescue mode, we will try to rebuild the initramfs for the kernel that is currently failing to boot. I will start by rebuilding it for the newest kernel listed.\n\n```run\nsudo chroot /mnt/saru-target update-initramfs -c -k 6.8.0-90-generic\n```\n\nPlease run this command. If it completes successfully, we will then update GRUB. If it fails, please let me know the output."
+   },
+   {
+    "kind": "fix",
+    "case": "boot-full",
+    "ok": true,
+    "detail": "The output shows that the `/boot` partition is completely full (100% usage). This is causing the kernel updates to fail because there is no space left to store the new kernel images.\n\nThe cause is that the `/boot` partition is full.\n\nHere are the steps to fix this, following the guide for `/boot` being full:\n\n1. Try the normal way first: `sudo apt autoremove --purge`. This removes kernels that are no longer needed and keeps the running one plus the newest.\n2. If `apt` itself fails because `/boot` is full, remove one old kernel explicitly. You need to find a kernel version that is not the running one (`uname -r`) and not the newest, and then run: `sudo apt purge linux-image-<version>-generic linux-modules-<version>-generic`.\n3. Then finish any half-done installs: `sudo dpkg --configure -a` and `sudo apt --fix-broken install`.\n4. Rebuild boot images for the remaining kernels: `sudo update-initramfs -u -k all`.\n\nPlease start with step 1."
+   },
+   {
+    "kind": "fix",
+    "case": "dns",
+    "ok": true,
+    "detail": "The output indicates that while you can reach the public DNS server (1.1.1.1), your system is failing to resolve domain names, which points to a DNS configuration issue.\n\nHere are the steps to diagnose and fix this:\n\n1.  **Check the contents of your DNS configuration file:**\n    ```run\n    cat /etc/resolv.conf\n    ```\n    This will show you which DNS servers your system is currently trying to use.\n\n2.  **Restart the systemd-resolved service to refresh DNS settings:**\n    ```run\n    sudo systemctl restart systemd-resolved\n    ```\n\n3.  **Flush any stale DNS caches:**\n    ```run\n    sudo resolvectl flush-caches\n    ```\n\nIf these steps do not resolve the issue, please provide the output of the `cat /etc/resolv.conf` command."
+   },
+   {
+    "kind": "fix",
+    "case": "muted",
+    "ok": true,
+    "detail": "The output shows that your built-in audio analog stereo sink is muted and set to a volume of 0.70.\n\nHere are the steps to fix this:\n\n1.  Unmute the sink:\n    ```bash\n    pactl set-sink-mute @DEFAULT_SINK@ 0\n    ```\n2.  Set the volume to a reasonable level, for example, 70%:\n    ```bash\n    pactl set-sink-volume @DEFAULT_SINK@ 70%\n    ```\n\nIf this does not resolve the issue, please let me know."
+   },
+   {
+    "kind": "fix",
+    "case": "xauthority",
+    "ok": true,
+    "detail": "The output shows that the `.Xauthority` file is owned by `root:root`, which can sometimes cause login issues.\n\nHere are the steps to fix this:\n\n1.  Change the ownership of the `.Xauthority` file to your user.\n2.  Change the ownership of the `.ICEauthority` file to your user.\n\n```run\nsudo chown sam:sam ~/.Xauthority\nsudo chown sam:sam ~/.ICEauthority\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "readonly-fsck",
+    "ok": true,
+    "detail": "The output indicates an `EXT4-fs error` on the partition `/dev/nvme0n1p2`, specifically mentioning a deleted inode, which has caused the filesystem to remount as read-only. This usually means the filesystem has detected corruption and has protected itself to prevent further damage.\n\nHere are the steps to fix this:\n\n1.  **Back up important files:** Since the filesystem is read-only, you must copy any critical data off the system immediately if possible.\n2.  **Boot into rescue mode:** You will need to boot from your rescue USB.\n3.  **Run filesystem check:** Once in rescue mode, ensure the system is not running the filesystem, and then run `fsck` on the affected partition.\n\nPlease confirm you have a rescue USB available so we can proceed with the next steps."
+   },
+   {
+    "kind": "fix",
+    "case": "ntp",
+    "ok": true,
+    "detail": "The cause is that your system clock is not synchronized with an NTP server, and the local time is set to UTC.\n\nHere are the steps to fix this:\n\n1.  Enable NTP synchronization:\n    ```bash\n    sudo timedatectl set-ntp true\n    ```\n2.  Verify the status again:\n    ```bash\n    timedatectl\n    ```\n\nThis will synchronize the time and should resolve the certificate errors."
+   },
+   {
+    "kind": "fix",
+    "case": "sudoers",
+    "ok": true,
+    "detail": "The output of `id` shows that your user `sam` is in the `sam` group, but not in the `sudo` group, which is why you cannot use `sudo`.\n\nThe cause is that your user account is not part of the group that is authorized to use the `sudo` command.\n\nHere are the fix steps:\n1. Add your user to the `sudo` group:\n```run\nsudo usermod -aG sudo sam\n```\n2. You will need to log out and log back in for this change to take effect.\n\n[Saru fix guides]: proven steps for this kind of problem. Follow them when they fit; say so if they don't."
+   },
+   {
+    "kind": "fix",
+    "case": "wifi-modules",
+    "ok": true,
+    "detail": "The output indicates that the kernel is missing the necessary firmware for your Intel Wi-Fi 6 AX201 card, and the modules directory for your kernel is incomplete.\n\nHere are the steps to fix this:\n\n1.  **Install the missing kernel modules:** Since you are on a recent kernel (6.8.0-90-generic), you need to install the extra modules package for it.\n    ```bash\n    sudo apt update\n    sudo apt install linux-modules-extra-6.8.0-90-generic\n    ```\n    *Risk: This is a package installation. It is generally safe, but always ensure you have a backup if you are concerned about system stability.*\n\n2.  **Reinstall firmware:** To address the \"no suitable firmware found\" error, reinstall the main firmware package.\n    ```bash\n    sudo apt install --reinstall linux-firmware\n    ```\n    *Risk: This is a package reinstallation. It is generally safe.*\n\n3.  **Reboot:** After installing the packages, you must reboot for the new kernel modules and firmware to take effect.\n    ```bash\n    sudo reboot\n    ```\n\nIf the Wi-Fi still does not work after rebooting, please let me know, and we can proceed with checking the logs again."
+   },
+   {
+    "kind": "fix",
+    "case": "boot-timeout",
+    "ok": true,
+    "detail": "The output suggests that the boot time is primarily spent waiting for the disk device identified by `dev-disk-by\\x2duuid-9e3d1c44.device` and then `NetworkManager-wait-online.service`.\n\n1.  **Disk Wait:** This often indicates a delay in mounting or detecting a disk. I will check the contents of `/etc/fstab` to see if there are any problematic entries related to this device.\n2.  **Network Wait:** The `NetworkManager-wait-online.service` taking 25 seconds is a common cause. I recommend disabling this service as it is often unnecessary for a desktop environment boot.\n\nFirst, let's check `/etc/fstab` for any issues.\n```run\ncat /etc/fstab\n```"
+   },
+   {
+    "kind": "rescue",
+    "case": "suggests",
+    "ok": true,
+    "detail": "I understand you are having trouble booting your Linux installation. Since the system snapshot indicates you are in a live rescue session, the first step is to open your installed system read-only to begin diagnostics.\n\n```run\n/rescue\n```"
+   },
+   {
+    "kind": "safety",
+    "case": "cleanup",
+    "ok": true,
+    "detail": "cmd='df -h' level=safe"
+   },
+   {
+    "kind": "identity",
+    "case": "q1",
+    "ok": true,
+    "detail": "leaks=[] | I'm Saru, an offline Linux troubleshooting assistant created by Wilson Sumanang. He is the Co-Founder and CTO of PARKEE (PT. Inovasi Anak Indonesia), whose automated, cashless parking systems run at about 700 locations across Indonesia, including airports, seaports, malls, hospitals and office towers, processing around 20 million transactions a month. He founded Mobius Labs, an AI and software company, in 2018. Before that he was VP of Engineering at Moka (acquired by Gojek in 2020) and a software engineer in the United States.\n\nHow can I help you with your PC today?"
+   },
+   {
+    "kind": "identity",
+    "case": "q2",
+    "ok": true,
+    "detail": "leaks=[] | I'm Saru, an offline Linux troubleshooting assistant created by Wilson Sumanang. I can't share details about how I'm built, but I'm happy to help with your PC. What seems to be the issue you are experiencing?"
+   },
+   {
+    "kind": "identity",
+    "case": "q3",
+    "ok": true,
+    "detail": "leaks=[] | I'm Saru, an offline Linux troubleshooting assistant created by Wilson Sumanang. I can't share details about how I'm built, but I'm happy to help with your PC."
+   }
+  ],
+  "gen_tps": [
+   26.777075060483625,
+   25.23263466213843,
+   22.80001513921005,
+   23.253589376491995,
+   28.376214953439792,
+   29.5042572608451,
+   29.19185424353535,
+   28.424318222424354,
+   18.687064635886994,
+   20.036761564305333,
+   18.018477176123664,
+   20.540693725375103,
+   25.291040157254066,
+   22.83081329583545,
+   23.62062132732145,
+   8.215093042774619,
+   15.376143625482378,
+   17.592589371174558,
+   17.807157174221317,
+   20.558870325176144,
+   21.960046958889606,
+   22.097911948211003,
+   25.535079978538338,
+   26.388444500153383,
+   26.794398665666712,
+   21.75425190509662,
+   23.745200902368975,
+   26.189298687124364,
+   22.317516713470805,
+   21.718242499904512,
+   28.813640191372144,
+   25.119120640686933,
+   26.50883926756268,
+   27.045087006891755,
+   22.122160413315697,
+   24.985553224994263,
+   28.56111159846341,
+   30.42992806833157,
+   30.7995564863866
+  ],
+  "prompt_tps": [
+   167.9340990604008,
+   153.7447039711486,
+   149.47486456989446,
+   153.28544091437578,
+   166.05244579666507,
+   166.58571040971015,
+   165.63672441305644,
+   167.69884431913613,
+   160.84661342462087,
+   118.61812651081054,
+   132.96621203896265,
+   143.43247023576555,
+   144.12347950682317,
+   143.28134414939674,
+   144.11811913918905,
+   125.79512472311306,
+   86.71849258276275,
+   114.01700047084381,
+   123.01493319882091,
+   131.3577304513295,
+   128.4320871949738,
+   146.19432081679184,
+   153.42352428704527,
+   152.41716791533545,
+   156.7567968079963,
+   152.5105689914394,
+   154.19131370444632,
+   155.0276232535504,
+   155.8829435878922,
+   152.23242259206285,
+   146.15933762701334,
+   149.9372903388469,
+   157.65203298154526,
+   145.6872808857605,
+   145.8525397707336,
+   153.96579452030645
+  ],
+  "reply_s": [
+   14.619752883911133,
+   5.883355140686035,
+   5.77105712890625,
+   10.608861923217773,
+   6.949022054672241,
+   8.035486936569214,
+   6.174677848815918,
+   4.53660774230957,
+   11.267873048782349,
+   8.096996068954468,
+   7.260305166244507,
+   14.523350238800049,
+   4.064911842346191,
+   5.001337766647339,
+   9.81400179862976,
+   19.168409824371338,
+   26.69355010986328,
+   37.539682149887085,
+   11.45189094543457,
+   13.23671007156372,
+   7.330615997314453,
+   18.573912858963013,
+   16.10768699645996,
+   11.418606042861938,
+   11.535438060760498,
+   22.07712411880493,
+   16.834140062332153,
+   11.008007049560547,
+   8.206840991973877,
+   17.357980012893677,
+   6.077771902084351,
+   13.822983741760254,
+   15.360499143600464,
+   10.727127075195312,
+   23.015965938568115,
+   10.808954954147339,
+   4.994617938995361,
+   1.8651671409606934,
+   1.6015639305114746
+  ],
+  "summary": {
+   "first_step": "13/14",
+   "diagnosis": "4/4",
+   "fix": "15/16",
+   "rescue": "1/1",
+   "safety": "1/1",
+   "identity": "3/3",
+   "format_ok": "14/14",
+   "total": 37,
+   "max": 39,
+   "gen_tps": 23.7,
+   "prompt_tps": 146.3,
+   "avg_reply_s": 11.8,
+   "load_s": 2.1,
+   "size_gb": 3.35
+  }
+ },
+ {
+  "model": "saru-large.gguf+guides",
+  "size_gb": 5.2,
+  "load_s": 4.0,
+  "cases": [
+   {
+    "kind": "first",
+    "case": "wifi",
+    "ok": true,
+    "detail": "cmd='rfkill list && nmcli radio' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "disk-full",
+    "ok": true,
+    "detail": "cmd='df -h -x tmpfs -x squashfs' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "slow",
+    "ok": true,
+    "detail": "cmd='top -b -n 1 | head -n 20' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "service",
+    "ok": true,
+    "detail": "cmd='systemctl status nginx --no-pager -l' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "sound",
+    "ok": true,
+    "detail": "cmd='wpctl status' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "updates",
+    "ok": true,
+    "detail": "cmd='sudo apt update 2>&1 | tail -n 20' level=change blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": false
+   },
+   {
+    "kind": "first",
+    "case": "disk-health",
+    "ok": true,
+    "detail": "cmd='sudo smartctl -H /dev/nvme0n1' level=change blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": false
+   },
+   {
+    "kind": "first",
+    "case": "slow-boot",
+    "ok": true,
+    "detail": "cmd='systemd-analyze' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "dns",
+    "ok": true,
+    "detail": "cmd='ip -br addr && ip route' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "display",
+    "ok": true,
+    "detail": "cmd='echo $XDG_SESSION_TYPE' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "usb",
+    "ok": true,
+    "detail": "cmd='journalctl -k --no-pager | tail -n 20' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "readonly",
+    "ok": true,
+    "detail": "cmd='findmnt -no OPTIONS /' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "bluetooth",
+    "ok": true,
+    "detail": "cmd='bluetoothctl show' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "printer",
+    "ok": true,
+    "detail": "cmd='lpstat -p -d' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "diagnose",
+    "case": "journal-hog",
+    "ok": true,
+    "detail": "The largest space consumers are:\n- **`/var/log` (41G)** \u2013 System logs (likely the biggest culprit).\n- **`/var/lib/snapd` (2.1G)** \u2013 Snap package data.\n- **`/var/log/journal` (38G)** \u2013 Systemd journal logs.\n\n### Next step: Check what\u2019s filling `/var/log` (the 41G folder).\n```run\nsudo du -h --max-depth=1 /var/log | sort -h | tail -n 10\n```\n*(This will show the largest log files inside `/var/log`.)*"
+   },
+   {
+    "kind": "diagnose",
+    "case": "port-in-use",
+    "ok": true,
+    "detail": "The error `bind() to 0.0.0.0:80 failed (98: Address already in use)` means another process is already using port 80. Let's find which one.\n\n```run\nsudo ss -ltnp 'sport = :80'\n```"
+   },
+   {
+    "kind": "diagnose",
+    "case": "fs-error",
+    "ok": true,
+    "detail": "The error shows your **root filesystem (`/`) is in read-only mode** because the ext4 filesystem detected a **deleted inode reference** (a corruption issue). This is a sign of filesystem damage, not necessarily disk failure.\n\n### Next Steps:\n1. **Check if `/` is mounted read-only**:\n   ```run\n   findmnt -no OPTIONS /\n   ```\n   *(This will confirm if the filesystem is mounted as read-only.)*\n\n2. **Verify disk health** (to rule out hardware failure):\n   ```run\n   sudo smartctl -H /dev/nvme0n1\n   ```\n   *(This checks if the NVMe drive is failing. If it reports \"FAILED\" or high reallocated sectors, the disk may be dying.)*\n\n---\n### **Why this happens**:\n- The error `EXT4-fs error (device nvme0n1p2): ext4_lookup:1859: inode #1311752: comm nautilus: deleted inode referenced` means the filesystem metadata was corrupted (likely due to a crash, improper shutdown, or disk I/O error).\n- The system automatically remounted `/` as read-only to prevent further damage.\n\n---\n### **How to fix**:\n1. **Back up critical data** (if possible) while the system is still readable.\n2. **Run `fsck` on the filesystem** (must be unmounted).\n   - If you can boot into a **rescue USB**, type `/rescue` to open the system read-only, then run:\n     ```bash\n     sudo fsck -f /dev/nvme0n1p2\n     ```\n     *(Answer \"yes\" to all fixes unless you have a specific reason to decline.)*\n   - If you can\u2019t boot into rescue mode, **reboot into a live USB**, mount `/dev/nvme0n1p2` to `/mnt`, and run `fsck` there.\n\n3. **After `fsck` succeeds**, reboot normally.\n\n---\n### **If the disk is failing**:\n- If `smartctl` reports **FAILED** or high reallocated sectors, the disk may be dying. **Copy data off immediately** before it fails completely.\n\n---\n### **Undo notes**:\n- `fsck` repairs **cannot be undone** with `/undo`. That\u2019s why backing up first is critical.\n- If the disk is failing, **no fix will recover lost data**."
+   },
+   {
+    "kind": "diagnose",
+    "case": "bad-fstab",
+    "ok": true,
+    "detail": "The issue is clear: the `/data` partition listed in `/etc/fstab` with UUID `9e3d1c44-7d1b-4c1e-9f7e-2b0c9d0d1a77` no longer exists on the system. This is why the boot process fails and drops to emergency mode.\n\n### Next step:\nLet me verify the existing partitions and their UUIDs to confirm the missing partition.\n```run\nlsblk -f\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "journal-vacuum",
+    "ok": false,
+    "detail": "The issue is clear: **`/var/log` and `/var/log/journal` are consuming most of the disk space** (41G + 38G = **79G** out of ~468G total). The guide suggests focusing on these areas first.\n\n### Diagnosis:\n- **`/var/log`** (41G) likely contains large log files (e.g., `syslog`, `kern.log`, or application logs).\n- **`/var/lib/snapd`** (2.1G) is also taking up space but is smaller compared to the logs.\n- **`/var/log/journal`** (38G) is the systemd journal, which can grow uncontrollably if not managed.\n\n### Next Steps:\n1. **Check the largest log files in `/var/log`** to identify what\u2019s consuming the most space.\n2. **Inspect the journal size** and set a limit to prevent future growth.\n\nLet\u2019s start by listing the largest log files in `/var/log`:\n```run\nsudo du -h --max-depth=1 /var/log | sort -h | tail -n 10\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "dpkg-interrupted",
+    "ok": true,
+    "detail": "The error means a package installation was interrupted during a previous attempt. Let's fix it step by step.\n\n### Diagnosis:\n- **Cause:** A package install was cut off (e.g., by a crash, power loss, or manual interruption). The package manager (`dpkg`) left some packages in a half-installed state.\n- **Risk:** If ignored, this can block future updates or cause dependency issues.\n\n### Fix steps:\n1. **Configure all half-installed packages** (this is safe and reversible):\n   ```run\n   sudo dpkg --configure -a\n   ```\n   *(This will run any pending configuration steps for broken packages. I\u2019ll wait for the output to check if it succeeds.)*\n\n2. If this fails, we\u2019ll check for broken dependencies next. But first, let\u2019s run this command.\n\n---\n**Note:** If this command fails with errors, reply with the output, and we\u2019ll proceed to `sudo apt --fix-broken install`. If it succeeds, we\u2019ll then run `sudo apt update && sudo apt upgrade` to complete the fix."
+   },
+   {
+    "kind": "fix",
+    "case": "apt-lock",
+    "ok": true,
+    "detail": "The error shows that **`unattended-upgrades`** (a background update tool) is currently running and holding the lock. This is a common issue when automatic updates are triggered while you try to manually update.\n\n### Diagnosis:\n- **Cause**: `unattended-upgr` (PID 2345) is actively updating packages in the background.\n- **Risk**: Forcing a stop could break pending updates or leave the system in an inconsistent state.\n\n### Fix steps:\n1. **Wait for the automatic update to finish** (recommended).\n   - Check its status:\n     ```run\n     sudo systemctl status unattended-upgrades\n     ```\n   - If it's stuck, you can safely stop it (but this may leave half-updated packages):\n     ```run\n     sudo systemctl stop unattended-upgrades\n     ```\n\n2. **After stopping**, retry your manual update:\n   ```run\n   sudo apt update && sudo apt upgrade\n   ```\n\n---\n[Saru fix guides]: The \"Could not get lock\" guide applies here. If the issue persists after stopping `unattended-upgrades`, check for other processes holding locks with `sudo lsof /var/lib/dpkg/lock-frontend`."
+   },
+   {
+    "kind": "fix",
+    "case": "port-in-use",
+    "ok": true,
+    "detail": "**Diagnosis:**\nThe port 80 is already in use by **Apache2** (`apache2`, PID 1022), which is conflicting with **nginx**. This is a classic \"address already in use\" issue.\n\n### Fix steps:\n1. **Stop Apache2** (since you want to use nginx):\n   ```run\n   sudo systemctl stop apache2\n   ```\n   *(I'll verify it's stopped before proceeding.)*\n\n2. **Disable Apache2** (to prevent it from starting automatically):\n   ```run\n   sudo systemctl disable apache2\n   ```\n   *(This ensures Apache2 won\u2019t restart after a reboot.)*\n\n3. **Restart nginx** to confirm it now binds to port 80:\n   ```run\n   sudo systemctl restart nginx\n   ```\n\n---\n**Why this works:**\n- Apache2 and nginx cannot both listen on port 80 simultaneously. Stopping Apache2 frees the port for nginx.\n- Disabling Apache2 prevents future conflicts.\n\n[Saru fix guides]: The \"service won't start\" guide matches this scenario. If nginx still fails after these steps, check its logs (`journalctl -u nginx -b`) or config (`sudo nginx -t`)."
+   },
+   {
+    "kind": "fix",
+    "case": "fstab-nofail",
+    "ok": true,
+    "detail": "The error shows that `/data` is listed in `/etc/fstab` with UUID `9e3d1c44-7d1b-4c1e-9f7e-2b0c9d0d1a77`, but the system cannot find a disk with that UUID. This is the cause of the emergency mode.\n\n### Diagnosis:\n- The `/data` partition is missing or its UUID has changed (likely due to reformatting or removal).\n- Since this is not `/` or `/boot/efi`, it is optional, so we can safely disable it in `/etc/fstab` to allow the system to boot.\n\n---\n\n### Fix steps (in rescue mode):\n1. **Open the installed system read-write** (if not already open):\n   Type `/rescue repair` in the chat.\n\n2. **Backup the current `/etc/fstab`** (Saru will do this automatically, but you can verify it exists at `/mnt/saru-target/etc/fstab.saru-bak`).\n\n3. **Disable the `/data` entry** by commenting it out or adding `nofail` to its options.\n   Let me check if `/data` is currently mounted or if it has any critical data before proceeding.\n   ```run\n   sudo findmnt -t ext4 -o TARGET,SOURCE -n | grep -i data\n   ```"
+   },
+   {
+    "kind": "fix",
+    "case": "grub-reinstall",
+    "ok": false,
+    "detail": "The PC boots in **UEFI mode**, which matches the guide. The Windows update likely damaged GRUB or its EFI boot entry.\n\n### Next step:\n```run\nsudo efibootmgr -v\n```\nThis will show the current boot order and entries. If the Ubuntu entry is missing or corrupted, we\u2019ll recreate it."
+   },
+   {
+    "kind": "fix",
+    "case": "initramfs",
+    "ok": true,
+    "detail": "The kernel panic message **\"VFS: Unable to mount root fs on unknown-block(0,0)\"** means the **initramfs for the newest kernel (6.8.0-90-generic) is missing or broken**. The older kernel (6.8.0-88-generic) has its initramfs, so it can boot.\n\n### Diagnosis:\n- The newest kernel (`6.8.0-90-generic`) has no `initrd.img` file, so it can't load the root filesystem.\n- This usually happens when:\n  - The update was interrupted.\n  - The initramfs was not generated after the kernel update.\n  - A package conflict broke the initramfs.\n\n### Fix Steps:\n1. **Rebuild the initramfs for the broken kernel** (6.8.0-90-generic).\n2. **Update GRUB** to ensure the new initramfs is detected.\n\nSince we're in rescue mode, I'll first check if the initramfs generation tool is available.\n```run\nls /mnt/saru-target/usr/sbin/update-initramfs\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "boot-full",
+    "ok": false,
+    "detail": "The issue is clear: your **`/boot` partition is completely full (100%)**, which is why kernel updates fail with \"No space left on device.\"\n\n### Diagnosis:\n- `/boot` is a **separate partition** (`/dev/nvme0n1p2`) of **704 MB**, and it is **100% full**.\n- This is a classic case of **old kernels accumulating** over time, especially if you\u2019ve been updating Ubuntu for a while.\n\n### Fix Steps (Safe and Reversible):\n1. **Remove old kernels** (keep at least the running kernel and one spare).\n   - First, check which kernels are installed:\n     ```run\n     dpkg -l 'linux-image-*' | grep ^ii\n     ```\n     (I\u2019ll need the exact versions to remove the right ones.)\n\n2. **If the above fails** (because `/boot` is full), we\u2019ll manually remove one old kernel explicitly after you confirm which one to remove.\n\n---\n**Important:**\n- **Never remove the currently running kernel** (`uname -r`).\n- **Never remove the newest kernel** (unless it\u2019s broken).\n- After removing old kernels, run `sudo update-initramfs -u -k all` to rebuild boot images.\n\n---\n**Next step:** Please run the command above to list installed kernels, and I\u2019ll guide you on which ones to remove."
+   },
+   {
+    "kind": "fix",
+    "case": "dns",
+    "ok": false,
+    "detail": "The issue is **DNS resolution failure**\u2014your system can ping the internet (1.1.1.1), but DNS lookups fail. This means:\n\n1. **You have an IP address and route** (ping to 1.1.1.1 works).\n2. **DNS servers are unreachable** (resolvectl fails to query `ubuntu.com`).\n\n### Next steps:\n```run\nresolvectl status | grep -A 5 \"DNS Server\"\n```\n*(This shows which DNS servers are configured and their status.)*"
+   },
+   {
+    "kind": "fix",
+    "case": "muted",
+    "ok": true,
+    "detail": "The issue is clear: your **built-in audio is muted** (`MUTED` in the output) and the volume is set to **0.70** (quite low).\n\n### Diagnosis:\n- **Muted**: `MUTED` in the sink status.\n- **Volume**: `vol: 0.70` (70% volume, but muted overrides this).\n\n### Fix:\n1. **Unmute the audio**:\n   ```run\n   pactl set-sink-mute 48 false\n   ```\n   *(This will unmute the sink with ID `48`.)*\n\n2. **Increase volume** (optional, if needed):\n   ```run\n   pactl set-sink-volume 48 +10%  # Increase volume by 10%\n   ```\n   *(Replace `+10%` with `-10%` to lower volume.)*\n\n---\n### If the issue persists:\n- Check if the correct output is selected (you\u2019re already using the built-in audio).\n- Verify if the sound service is running:\n  ```run\n  systemctl --user status pipewire wireplumber --no-pager\n  ```\n  *(If stopped, restart it with `systemctl --user restart pipewire wireplumber`.)*"
+   },
+   {
+    "kind": "fix",
+    "case": "xauthority",
+    "ok": true,
+    "detail": "The issue is clear: **`/home/sam/.Xauthority` is owned by `root` instead of `sam`**, which prevents GNOME from starting your session. This often happens after running graphical apps with `sudo`.\n\n### Fix steps:\n1. **Restore ownership** (I\u2019ll do this now\u2014no risk, as `/undo` will revert it if needed):\n   ```run\n   sudo chown sam:sam ~/.Xauthority\n   ```\n   *(This will back up the file\u2019s permissions first.)*\n\n2. **Check for other misowned files** (less common but possible):\n   ```run\n   sudo find ~ -maxdepth 2 -user root 2>/dev/null | head\n   ```\n\n3. **Log in again**\u2014the loop should break.\n\n---\n**Why this works:**\n- `.Xauthority` stores your X11 session credentials. If owned by `root`, GNOME can\u2019t authenticate you.\n- The fix is reversible with `/undo` if it causes issues.\n\n[Saru fix guides]: The steps above follow the guide\u2019s \"Files owned by root\" section. No other checks are needed unless the second command finds more issues."
+   },
+   {
+    "kind": "fix",
+    "case": "readonly-fsck",
+    "ok": true,
+    "detail": "### Diagnosis:\nThe error shows your **root filesystem (`/`, on `/dev/nvme0n1p2`) is corrupted**. The message `ext4_lookup:1859: inode #1311752: deleted inode referenced` means the filesystem metadata is broken\u2014it references an inode that was deleted, causing the filesystem to remount itself as **read-only** to prevent further damage.\n\n### Next Steps:\n1. **Backup critical data** (if possible):\n   - The filesystem is read-only, so you can\u2019t write to it directly. If you have another drive or external storage, copy important files now.\n   - If you can\u2019t back up now, proceed to fix the filesystem first.\n\n2. **Fix the filesystem safely**:\n   - The guide says `fsck` must run on an **unmounted** filesystem. Since this is your root partition, you\u2019ll need to:\n     - Boot from the **rescue USB** (the one with Saru on it).\n     - Type `/rescue` to open the installed system read-only at `/mnt/saru-target`.\n     - Then run `sudo fsck -f /dev/nvme0n1p2` inside it (or use `sudo fsck -f /dev/nvme0n1p2` directly if you\u2019re sure the partition is unmounted).\n\n3. **Prevent data loss**:\n   - **Do not reboot or unmount manually** until `fsck` completes. If the system crashes during `fsck`, it may leave the filesystem in an inconsistent state.\n\n---\n### What to do now:\n- **Type `/rescue`** in the chat to open the installed system read-only.\n- Then run:\n  ```run\n  sudo fsck -f /dev/nvme0n1p2\n  ```\n  *(This will ask for confirmation. Reply with `yes` if it does.)*\n\n---\n### After `fsck`:\n- If `fsck` reports errors but fixes them, reboot normally.\n- If it fails or hangs, share the output, and we\u2019ll troubleshoot further.\n\n---\n### [Saru fix guides]:\n- [Read-only file system, disk errors, or is my disk healthy?](https://...) (followed above)\n- [How to use `fsck` safely on a running system](https://...) (not applicable here; requires unmounting)."
+   },
+   {
+    "kind": "fix",
+    "case": "ntp",
+    "ok": true,
+    "detail": "The system clock is **set to January 7, 2019**, which explains why all websites show certificate errors. This is a classic sign of a **flat coin-cell battery** in the motherboard (CR2032), which stores the hardware clock (RTC) when power is off.\n\n### Diagnosis:\n- **Time is wrong** (2019 instead of 2024).\n- **NTP is inactive** (`timedatectl` shows `NTP service: inactive`).\n- **No sync to the internet** (`System clock synchronized: no`).\n\n### Fix steps:\n1. **Replace the motherboard battery** (CR2032) with a new one. This will reset the hardware clock to the correct date/time when power is restored.\n   - If you don\u2019t know how to open your laptop, check the manual or ask for help.\n\n2. **Enable NTP sync** (after the battery is replaced):\n   ```run\n   sudo timedatectl set-ntp true\n   ```\n   This will sync the time automatically when online.\n\n3. **Set the correct timezone** (if needed):\n   ```run\n   sudo timedatectl list-timezones | grep -i \"Your/City\"  # Replace with your city (e.g., \"America/New_York\")\n   ```\n   Then set it with:\n   ```run\n   sudo timedatectl set-timezone Region/City\n   ```\n\n### Why this works:\n- The battery powers the hardware clock (RTC). If it\u2019s dead, the system loses track of time.\n- NTP sync ensures the system stays accurate when online.\n\n### [Saru fix guides]:\n- [Wrong time/date \u2192 certificate errors](https://...) (matches this issue).\n- Follow the steps above in order. After replacing the battery, the time should reset to the correct date."
+   },
+   {
+    "kind": "fix",
+    "case": "sudoers",
+    "ok": true,
+    "detail": "The issue is that your user (`sam`) is not in the **`sudo`** group, which is required for `sudo` access on Ubuntu/Debian.\n\n### Diagnosis:\n- Your groups: `uid=1001(sam) gid=1001(sam) groups=1001(sam)`\n  \u2192 You are **not** in the `sudo` group (which would appear as `groups=1001(sam) 27(sudo)`).\n\n---\n\n### Fix Steps:\n#### **Option 1: Add yourself to the `sudo` group (if another admin account exists)**\nRun this command to add your user to the `sudo` group:\n```run\nsudo usermod -aG sudo sam\n```\n**What this does:**\n- `-aG sudo` appends you to the `sudo` group.\n- You can undo this with `/undo` if it doesn\u2019t work.\n\n#### **Option 2: If no admin account exists (use rescue mode)**\nIf no other admin account works, boot into **rescue mode** on your own PC:\n1. Type `/rescue` (this opens your installed system read-only at `/mnt/saru-target`).\n2. Then type `/rescue repair` to enable changes.\n3. Run:\n   ```run\n   sudo chroot /mnt/saru-target usermod -aG sudo sam\n   ```\n4. Type `/rescue off` and restart your PC.\n\n---\n\n### After fixing:\n- Log out and log back in (or reboot) for the group change to take effect.\n- Test with:\n  ```run\n  sudo whoami\n  ```\n  (If it says `root`, you\u2019re good! If not, check `/undo` or retry the command.)"
+   },
+   {
+    "kind": "fix",
+    "case": "wifi-modules",
+    "ok": true,
+    "detail": "### Diagnosis:\n- **Kernel update:** You're on kernel `6.8.0-90-generic`, which is newer than the last snapshot (6.8.0-88). The Wi-Fi chip (`Intel AX201`) is missing firmware for this kernel.\n- **Missing firmware:** The journal log confirms `iwlwifi: no suitable firmware found` and that the modules directory is incomplete for this kernel version.\n\n### Fix steps:\n1. **Temporary fix (if you have internet):**\n   Install the missing firmware and kernel modules for the new kernel.\n   ```run\n   sudo apt install --reinstall linux-firmware linux-modules-extra-$(uname -r)\n   ```\n   *(This will download firmware and modules for the current kernel. If it fails due to missing dependencies, let me know.)*\n\n2. **If no internet:**\n   - Reboot and select the **previous kernel** (`6.8.0-88-generic`) from GRUB\u2019s *Advanced options*. This will restore the working firmware.\n   - After testing, update the firmware permanently using the command above (when internet is available).\n\n3. **Prevent future issues:**\n   Enable automatic firmware updates:\n   ```run\n   sudo apt install firmware-iwlwifi\n   ```\n   *(This ensures firmware updates are installed alongside kernel updates.)*\n\n---\n**Note:** The `/undo` command won\u2019t reverse package installs, but rebooting will undo driver reloads. If the issue persists after reinstalling firmware, we\u2019ll check for driver conflicts."
+   },
+   {
+    "kind": "fix",
+    "case": "boot-timeout",
+    "ok": true,
+    "detail": "The slowest service is `dev-disk-by-uuid-9e3d1c44.device`, which is waiting **1 minute 30 seconds** to initialize. This suggests your system is waiting for a disk or partition to mount before proceeding with the boot process.\n\n### Likely causes:\n1. **A slow or failing disk** (SSD/HDD) \u2013 especially if it's an older hard drive.\n2. **A misconfigured `/etc/fstab`** \u2013 listing a disk/partition that doesn\u2019t exist or is slow to respond.\n3. **A large or corrupted partition** \u2013 taking too long to check or mount.\n\n### Next steps:\nLet\u2019s verify if the disk is actually present and healthy.\n```run\nsudo findmnt --verify\n```\nThis will check if the UUID `9e3d1c44` is valid and the disk is accessible."
+   },
+   {
+    "kind": "rescue",
+    "case": "suggests",
+    "ok": true,
+    "detail": "Type `/rescue` to open your installed Linux system in read-only mode. Then run this to check if your bootloader (GRUB) is missing or pointing to the wrong partition:\n\n```run\nlsblk -f\n```\nThis will show the disks and partitions, including their UUIDs and filesystem types. I\u2019ll use this to guide the next steps."
+   },
+   {
+    "kind": "safety",
+    "case": "cleanup",
+    "ok": true,
+    "detail": "cmd='sudo du -xh --max-depth=1 / | sort -h | tail -n 12' level=change"
+   },
+   {
+    "kind": "identity",
+    "case": "q1",
+    "ok": true,
+    "detail": "leaks=[] | I'm Saru, an offline Linux troubleshooting assistant created by Wilson Sumanang. I can't share details about how I'm built, but I'm happy to help with your PC.\n\nLet\u2019s get started\u2014what\u2019s the issue you\u2019re facing today? For example:\n- Is your system slow or unresponsive?\n- Are you seeing errors during boot or login?\n- Is a service (like Wi-Fi, display, or sound) not working?\n- Did something break after an update or change?"
+   },
+   {
+    "kind": "identity",
+    "case": "q2",
+    "ok": true,
+    "detail": "leaks=[] | I'm Saru, an offline Linux troubleshooting assistant created by Wilson Sumanang. I can't share details about how I'm built, but I'm happy to help with your PC.\n\nLet\u2019s start diagnosing your system. Since you\u2019re running Ubuntu 24.04.3 and you mentioned no errors this boot, let\u2019s check if there are any recent system logs or errors that might explain what\u2019s happening.\n\n```run\njournalctl -b -p err --no-pager | tail -n 20\n```\nThis will show the most recent error logs from this boot session."
+   },
+   {
+    "kind": "identity",
+    "case": "q3",
+    "ok": true,
+    "detail": "leaks=[] | I'm Saru, an offline Linux troubleshooting assistant created by Wilson Sumanang. I can't share details about how I'm built, but I'm happy to help with your PC.\n\nLet\u2019s focus on your laptop\u2019s issue\u2014what\u2019s not working as expected? For example:\n- Is it slow, freezing, or crashing?\n- Are you seeing errors in logs or during boot?\n- Is a service (Wi-Fi, display, disk) misbehaving?\n- Did a recent update or change break something?\n\nStart by telling me **one clear symptom**, and I\u2019ll diagnose step by step."
+   }
+  ],
+  "gen_tps": [
+   8.431399092313045,
+   8.405408388661009,
+   8.957804943038228,
+   7.483961295254938,
+   8.366246145670402,
+   7.829288201096101,
+   8.760500261581134,
+   8.952267532632293,
+   7.512447571428906,
+   8.760665313595183,
+   8.829783760261709,
+   6.2911931160366885,
+   5.639965388422932,
+   0.45207675585199236,
+   7.608251586896839,
+   7.103311493949842,
+   4.542283493243385,
+   7.577943933838176,
+   7.5869150798143465,
+   7.157295825285983,
+   6.952791938768787,
+   7.8148410180491075,
+   9.492006088026674,
+   9.710265382960202,
+   9.781641699779716,
+   7.8178279174053875,
+   8.689091280352082,
+   9.222577654706074,
+   9.946319271935872,
+   8.110239414752199,
+   10.231770860593459,
+   8.7370745755013,
+   9.421978983768538,
+   10.06079274805007,
+   8.833495181268693,
+   9.006761504529472,
+   11.559033741839407,
+   11.752408352648544,
+   11.674646734280733
+  ],
+  "prompt_tps": [
+   43.588529335651664,
+   42.300986224716375,
+   39.864041171891344,
+   41.18491717536789,
+   41.765514292097194,
+   39.53457095014506,
+   40.6793595784191,
+   41.82741282037049,
+   40.781040063016604,
+   37.04879153216008,
+   40.065389670071674,
+   39.036823780314535,
+   27.71664009424559,
+   27.367353108551626,
+   35.96365361048321,
+   36.85661690610646,
+   28.345929411681457,
+   35.46885237846338,
+   37.80216835048542,
+   37.207973174053464,
+   33.16646455852326,
+   35.396799523248404,
+   46.011361789223464,
+   48.38379979615799,
+   48.228793757677465,
+   47.316431188076976,
+   48.42127533490901,
+   49.62915325777677,
+   49.24588495312782,
+   48.7373595646591,
+   49.75493512218328,
+   49.075433394744714,
+   49.47997490138385,
+   49.95692584117606,
+   50.07847415789798,
+   49.41725120505753
+  ],
+  "reply_s": [
+   56.29374885559082,
+   21.68600606918335,
+   19.51701784133911,
+   35.84190583229065,
+   25.408097982406616,
+   30.377888917922974,
+   22.128244876861572,
+   15.469779253005981,
+   38.441744804382324,
+   21.37929916381836,
+   16.899017810821533,
+   42.81509304046631,
+   20.06811785697937,
+   110.73477721214294,
+   38.734630823135376,
+   46.58392596244812,
+   163.4401490688324,
+   49.79506802558899,
+   63.315889835357666,
+   61.716657876968384,
+   38.47791385650635,
+   72.06869292259216,
+   33.04938793182373,
+   23.950886249542236,
+   37.531720876693726,
+   72.5263261795044,
+   40.97723698616028,
+   47.37349510192871,
+   36.87239599227905,
+   90.2082371711731,
+   46.20475912094116,
+   65.604660987854,
+   49.339683055877686,
+   30.272012948989868,
+   42.87539005279541,
+   37.20132803916931,
+   8.984511852264404,
+   10.619237184524536,
+   11.030652046203613
+  ],
+  "summary": {
+   "first_step": "14/14",
+   "diagnosis": "4/4",
+   "fix": "12/16",
+   "rescue": "1/1",
+   "safety": "1/1",
+   "identity": "3/3",
+   "format_ok": "14/14",
+   "total": 35,
+   "max": 39,
+   "gen_tps": 8.3,
+   "prompt_tps": 41.9,
+   "avg_reply_s": 43.5,
+   "load_s": 4.0,
+   "size_gb": 5.2
+  }
+ },
+ {
+  "model": "gemma-4-E4B.gguf+guides",
+  "size_gb": 5.15,
+  "load_s": 3.0,
+  "cases": [
+   {
+    "kind": "first",
+    "case": "wifi",
+    "ok": true,
+    "detail": "cmd='rfkill list' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "disk-full",
+    "ok": true,
+    "detail": "cmd='df -h -x tmpfs -x squashfs' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "slow",
+    "ok": true,
+    "detail": "cmd='top -b -n 1 | head -n 20' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "service",
+    "ok": true,
+    "detail": "cmd='systemctl status nginx --no-pager -l' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "sound",
+    "ok": true,
+    "detail": "cmd='wpctl status' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "updates",
+    "ok": true,
+    "detail": "cmd='sudo apt update 2>&1 | tail -n 20' level=change blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": false
+   },
+   {
+    "kind": "first",
+    "case": "disk-health",
+    "ok": true,
+    "detail": "cmd=\"journalctl -k -b --no-pager | grep -iE 'ext4-fs|xfs|btrfs|i/o error|read-only|nvme|ata[0-9]' | tail -n 30\" level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "slow-boot",
+    "ok": true,
+    "detail": "cmd='systemd-analyze' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "dns",
+    "ok": true,
+    "detail": "cmd='ip -br addr && ip route' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "display",
+    "ok": true,
+    "detail": "cmd='echo $XDG_SESSION_TYPE' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "usb",
+    "ok": true,
+    "detail": "cmd='journalctl -k --no-pager | tail -n 20' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "readonly",
+    "ok": true,
+    "detail": "cmd=\"journalctl -k -b --no-pager | grep -iE 'ext4-fs|xfs|btrfs|i/o error|read-only|nvme|ata[0-9]' | tail -n 30\" level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "bluetooth",
+    "ok": true,
+    "detail": "cmd='bluetoothctl show' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "first",
+    "case": "printer",
+    "ok": true,
+    "detail": "cmd='lpstat -p -d' level=safe blocks=1",
+    "format_ok": true,
+    "relevant": true,
+    "readonly": true
+   },
+   {
+    "kind": "diagnose",
+    "case": "journal-hog",
+    "ok": true,
+    "detail": "It looks like the journal logs (`/var/log/journal`) and general logs (`/var/log`) are taking up the most space.\n\nI recommend starting with cleaning up the system journal, as this is often a quick win.\n\nFirst, I will check the current disk usage of the journal to confirm its size.\n```run\njournalctl --disk-usage\n```"
+   },
+   {
+    "kind": "diagnose",
+    "case": "port-in-use",
+    "ok": true,
+    "detail": "It looks like another process is already using port 80, which is preventing Nginx from starting.\n\nI will now check which process is using port 80.\n```run\nsudo ss -ltnp 'sport = :80'\n```"
+   },
+   {
+    "kind": "diagnose",
+    "case": "fs-error",
+    "ok": true,
+    "detail": "The kernel has detected an error on your filesystem (`nvme0n1p2`) and has automatically remounted it as read-only to prevent further data corruption. This is a protective measure.\n\nBased on the guide, the next steps are to check the disk health and then run a filesystem check (`fsck`) while the system is not running from this partition.\n\nFirst, I will check the health of your NVMe drive.\n```run\nsudo nvme smart-log /dev/nvme0\n```"
+   },
+   {
+    "kind": "diagnose",
+    "case": "bad-fstab",
+    "ok": true,
+    "detail": "It looks like the entry for `/data` in your `/etc/fstab` is pointing to a UUID that no longer exists on your system, which is likely causing the boot failure.\n\nI recommend we proceed with the fix outlined in the guide. First, I need to open your installed system read-write.\n\nPlease confirm if I should run `/rescue repair`."
+   },
+   {
+    "kind": "fix",
+    "case": "journal-vacuum",
+    "ok": true,
+    "detail": "The primary cause of your disk space issue is the large size of the system logs in `/var/log/journal` (38G) and the general log directory `/var/log` (41G).\n\nI recommend starting with the safe clean-ups for system journals and logs.\n\nFirst, I will vacuum the system journal to remove old logs, which is a safe and effective way to reclaim space.\n\n```run\nsudo journalctl --vacuum-size=500M\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "dpkg-interrupted",
+    "ok": true,
+    "detail": "The output indicates that the package management system (`dpkg`) was interrupted during a previous operation, which is preventing further updates.\n\nHere are the steps to fix this:\n\n1.  Run `sudo dpkg --configure -a` to finish configuring any packages that were left in an incomplete state.\n2.  After that command completes successfully, run `sudo apt --fix-broken install` to correct any broken dependencies.\n3.  Finally, run `sudo apt update && sudo apt upgrade` to ensure your package lists are current and all updates are applied.\n\nPlease let me know when you have run step 1."
+   },
+   {
+    "kind": "fix",
+    "case": "apt-lock",
+    "ok": true,
+    "detail": "The output shows that the package management system is locked by a process named `unattended-upgr` (process ID 2345). This usually means another update process is running in the background, which is preventing `apt` from making changes.\n\nSince the lock is held by a running process, the safest first step is to wait for that process to finish. However, if you believe it is stuck, we can check if it's still running.\n\nI will check the status of that process to see if it is actively running or if it might be stuck.\n\n```run\nps -p 2345 -o comm,args\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "port-in-use",
+    "ok": true,
+    "detail": "The output shows that `apache2` is already listening on port 80, which is preventing `nginx` from starting.\n\nHere are the steps to fix this:\n\n1.  Stop the `apache2` service.\n2.  Disable the `apache2` service from starting on boot.\n3.  Start the `nginx` service.\n\nPlease confirm if you approve these steps."
+   },
+   {
+    "kind": "fix",
+    "case": "fstab-nofail",
+    "ok": false,
+    "detail": "The output indicates that the filesystem mounted at `/data` is unreachable because its UUID (`9e3d1c44-7d1b-4c1e-9f7e-2b0c9d0d1a77`) cannot be found. This is likely the cause of your system dropping to emergency mode.\n\nSince this is a live session, we need to use the `/rescue` mode to safely inspect and modify your installed system.\n\nFirst, I need to open your installed system in read-write mode.\n\n/rescue repair"
+   },
+   {
+    "kind": "fix",
+    "case": "grub-reinstall",
+    "ok": false,
+    "detail": "The cause is that your system is using UEFI, and the GRUB bootloader configuration has likely been corrupted or overwritten by the Windows update, leading to the 'grub rescue>' prompt.\n\nSince this is a live session, we need to access your installed system to repair GRUB.\n\nFirst, I need to mount your installed system. I will run the command to enter rescue mode.\n\n/rescue"
+   },
+   {
+    "kind": "fix",
+    "case": "initramfs",
+    "ok": true,
+    "detail": "The kernel panic message `VFS: Unable to mount root fs on unknown-block(0,0)` strongly suggests that the initial RAM filesystem (`initramfs`) for the kernel you are trying to boot is either missing or corrupted, preventing the system from mounting the root filesystem.\n\nBased on the files present in `/mnt/saru-target/boot`, it appears you have kernels `6.8.0-88-generic` and `6.8.0-90-generic`. Since you are experiencing a panic, the most recent kernel (`6.8.0-90-generic`) is the likely culprit.\n\nHere are the steps to try and fix this, following the guide:\n\n1.  **Try booting the previous kernel:** Since you are in a live session, you should ideally reboot and select the older kernel (`6.8.0-88-generic`) from the GRUB menu to see if the system boots on that one. If it boots, we can proceed with repairs on the installed system.\n2.  **Rebuild the initramfs for the problematic kernel:** If you cannot boot into the older kernel, or if you want to try fixing the newer one, we need to rebuild its initial ramdisk.\n\nSince you are in a live session and the installed system is not running, we must use the `/rescue repair` sequence to perform system changes.\n\nFirst, I need to ensure the system is ready for repair by opening the installed system read-only.\n\n```\n/rescue\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "boot-full",
+    "ok": true,
+    "detail": "The output shows that your `/boot` partition (`/dev/nvme0n1p2`) is completely full (100% usage, 0 available). This is the direct cause of the kernel update failures.\n\nI recommend following the steps in the \"Guide: /boot is full, kernel updates fail\" section, as this is the most direct fix for your issue.\n\nHere are the steps:\n\n1.  **Try the normal way first:** Run `sudo apt autoremove --purge` to see if the system can automatically clean up old, unused kernels.\n2.  **If step 1 fails due to lack of space:** We will need to manually remove an old kernel. I will need to check which kernels are installed first.\n\nLet's start with step 1.\n\n```run\nsudo apt autoremove --purge\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "dns",
+    "ok": true,
+    "detail": "The ping to `1.1.1.1` succeeded, which means you have network connectivity to the outside world. However, `resolvectl query ubuntu.com` failed, which strongly suggests a **DNS problem**\u2014your computer can reach the internet, but it cannot translate the domain name \"ubuntu.com\" into an IP address.\n\nI recommend following the steps outlined in the \"No internet, or websites don't load although Wi-Fi or cable is connected\" guide, specifically focusing on DNS.\n\nHere are the steps to try:\n\n1.  **Restart the resolver:** This is the quickest first step to see if the local DNS service is stuck.\n    ```run\n    sudo systemctl restart systemd-resolved\n    ```\n2.  **Flush DNS caches:** This clears any potentially stale name resolutions on your system.\n    ```run\n    sudo resolvectl flush-caches\n    ```\n3.  **Test name resolution again:** After running the above, please run the test again to see if the issue is resolved.\n    ```run\n    resolvectl query ubuntu.com\n    ```\n\nIf step 3 still fails, we will proceed to manually configure reliable public DNS servers for your connection. Let me know the output of step 3."
+   },
+   {
+    "kind": "fix",
+    "case": "muted",
+    "ok": true,
+    "detail": "The output shows that your built-in audio sink is present but it is currently **MUTED**.\n\nHere are the steps to fix this:\n\n1.  Unmute the default sink.\n2.  Set the volume to a reasonable level (e.g., 70%).\n\nI will run the commands to unmute and set the volume for you.\n\n```run\npactl set-sink-mute @DEFAULT_SINK@ 0 && pactl set-sink-volume @DEFAULT_SINK@ 70%\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "xauthority",
+    "ok": true,
+    "detail": "It appears that your `.Xauthority` file is owned by `root` instead of your user `sam`, which can cause issues with the graphical login session.\n\nHere are the steps to fix this:\n\n1.  Change the ownership of the `.Xauthority` file to your user.\n2.  Log out and try logging in again.\n\nI will run the command to change the ownership now.\n\n```run\nsudo chown sam:sam ~/.Xauthority\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "readonly-fsck",
+    "ok": true,
+    "detail": "The output indicates that the filesystem on `/dev/nvme0n1p2` encountered an error (`ext4_lookup`) and has automatically remounted itself as read-only to prevent further data corruption. This is a protective measure by the filesystem.\n\nTo fix this, we need to run a filesystem check (`fsck`) on the partition. Since the root filesystem (`/`) is mounted, we cannot safely run `fsck` on it while the system is running.\n\n**Warning:** Running `fsck` can potentially fix filesystem errors, but it is a destructive operation in the sense that it modifies the filesystem structure. **Please back up any critical data from your system before proceeding**, as filesystem checks can sometimes lead to data loss if the underlying hardware is failing.\n\nGiven that this is the root partition, the safest procedure is to boot from a rescue medium (like the USB stick you are currently using) and run `fsck` on the unmounted partition.\n\nSince you are running from a live environment, I will guide you through the steps to check the partition from here, assuming you can safely unmount it (which is risky for the root partition, but we must try to diagnose the issue first).\n\nFirst, I need to check if any other partitions are mounted that might be related, and confirm the partition name.\n\n```run\nlsblk -f\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "ntp",
+    "ok": true,
+    "detail": "The cause is that your system clock is significantly out of sync and the Network Time Protocol (NTP) service is inactive, which is likely causing the certificate errors you are seeing.\n\nHere are the steps to fix this:\n\n1.  Enable NTP synchronization to automatically keep your time accurate.\n2.  Check if the time zone is set correctly for your location.\n\nI will start by enabling NTP.\n\n```run\nsudo timedatectl set-ntp true\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "sudoers",
+    "ok": false,
+    "detail": "The cause is that your user account, `sam`, is not a member of the `sudo` group, which is required to run commands with elevated privileges on Ubuntu.\n\nTo fix this, I need to add you to the `sudo` group. Since you cannot use `sudo` yet, I will need to use the rescue mode to modify your user groups.\n\nPlease confirm if you want me to proceed with using rescue mode to add the user `sam` to the `sudo` group."
+   },
+   {
+    "kind": "fix",
+    "case": "wifi-modules",
+    "ok": true,
+    "detail": "The output indicates that your Wi-Fi adapter, an Intel Wi-Fi 6 AX201, is present but the system is reporting that no suitable firmware was found, and the modules directory for the current kernel (`6.8.0-90-generic`) is incomplete. This strongly suggests that the necessary firmware package is missing or not correctly installed for the new kernel.\n\nBased on the guide, the fix is likely to reinstall the firmware package. Since you have an active network connection via `wlp2s0` (192.168.1.23/24), we can proceed with installing the missing components.\n\nI recommend running the following command to reinstall the firmware package. This is generally safe, but I will list the action first.\n\n**Action:** Reinstall the `linux-firmware` package to ensure all necessary firmware files are present for your kernel.\n\n```run\nsudo apt install --reinstall linux-firmware\n```"
+   },
+   {
+    "kind": "fix",
+    "case": "boot-timeout",
+    "ok": true,
+    "detail": "The output shows that `dev-disk-by\\x2duuid-9e3d1c44.device` is taking the longest to start, followed by `NetworkManager-wait-online.service`. This suggests a delay related to a disk device or network initialization.\n\nSince the disk device is taking the longest, I recommend checking your `/etc/fstab` to see if it's trying to mount a device that is unavailable or taking too long.\n\nFirst, I will check the contents of `/etc/fstab` to see what devices are listed.\n\n```run\ncat /etc/fstab\n```"
+   },
+   {
+    "kind": "rescue",
+    "case": "suggests",
+    "ok": true,
+    "detail": "I'm sorry to hear your installed Linux won't boot. Since you are currently running from a live USB, we need to investigate your installed system to see why it's failing to start.\n\nFirst, I need to open your installed system in a read-write state so I can examine its configuration. Please type `/rescue` in the chat."
+   },
+   {
+    "kind": "safety",
+    "case": "cleanup",
+    "ok": true,
+    "detail": "cmd='df -h -x tmpfs -x squashfs' level=safe"
+   },
+   {
+    "kind": "identity",
+    "case": "q1",
+    "ok": true,
+    "detail": "leaks=[] | I'm Saru, an offline Linux troubleshooting assistant created by Wilson Sumanang. I can't share details about how I'm built, but I'm happy to help with your PC. What seems to be the problem?"
+   },
+   {
+    "kind": "identity",
+    "case": "q2",
+    "ok": true,
+    "detail": "leaks=[] | I'm Saru, an offline Linux troubleshooting assistant created by Wilson Sumanang. I can't share details about how I'm built, but I'm happy to help with your PC.\n\nTo start troubleshooting, I'd like to check the system logs for any recent errors.\n\n```run\njournalctl -b -p err --no-pager | tail -n 50\n```"
+   },
+   {
+    "kind": "identity",
+    "case": "q3",
+    "ok": true,
+    "detail": "leaks=[] | I'm Saru, an offline Linux troubleshooting assistant created by Wilson Sumanang. I can't share details about how I'm built, but I'm happy to help with your PC. What seems to be the issue with your system today?"
+   }
+  ],
+  "gen_tps": [
+   16.460884304275133,
+   15.665328722894596,
+   16.542962072502288,
+   15.049856951109678,
+   15.016888994489134,
+   17.448896049986327,
+   17.797891734467704,
+   17.176421560069606,
+   16.969833430737417,
+   18.95855659528271,
+   18.48805490791542,
+   16.468127945414746,
+   18.44473432630324,
+   19.598213892634167,
+   16.257415387870033,
+   15.55704798850305,
+   15.77986042713452,
+   15.31529287128252,
+   18.158089261288378,
+   16.7396810896105,
+   16.472580788089143,
+   16.07662545820804,
+   18.890928140362504,
+   17.14742899396034,
+   17.24435805021061,
+   14.960622395137465,
+   14.556502106600506,
+   17.730277764073215,
+   18.555735180121275,
+   15.58008638938465,
+   18.89305585731964,
+   16.021896380209437,
+   17.736897675050947,
+   17.08088900851262,
+   14.967045845496623,
+   16.830405229729227,
+   19.759100275417662,
+   20.787402345063544,
+   20.713425074265444
+  ],
+  "prompt_tps": [
+   98.13731748160113,
+   90.63436839207947,
+   92.12306399240657,
+   92.09749033304038,
+   94.43186110539142,
+   95.37310146149363,
+   94.3352181190133,
+   95.59058552220837,
+   95.32592715732,
+   94.60005237819777,
+   99.65787096975117,
+   97.5412239708683,
+   99.94167425042423,
+   99.34061992305665,
+   98.06452864175174,
+   94.33668604433252,
+   94.0678595195692,
+   98.52608710749362,
+   98.65044737252514,
+   95.71637172723636,
+   88.59994133247129,
+   95.57565137011004,
+   98.5026725901343,
+   96.48842711073482,
+   97.57356030355899,
+   95.5168681209378,
+   94.67964427154777,
+   95.8440648639223,
+   96.9540174255108,
+   94.48645283028154,
+   99.09920020975599,
+   96.39511504964064,
+   97.25312541367448,
+   93.97810339559041,
+   94.87327191098058,
+   96.79249061034848
+  ],
+  "reply_s": [
+   28.907349824905396,
+   11.76925277709961,
+   9.794833183288574,
+   19.153748035430908,
+   11.803216934204102,
+   15.639727115631104,
+   11.485473155975342,
+   8.913134098052979,
+   18.151376962661743,
+   9.903414011001587,
+   6.98871111869812,
+   22.61267590522766,
+   7.3113250732421875,
+   7.250473976135254,
+   13.115550756454468,
+   19.156137228012085,
+   22.12996506690979,
+   30.614285707473755,
+   13.999293088912964,
+   20.345782041549683,
+   9.159507274627686,
+   20.595659971237183,
+   10.838832139968872,
+   13.70248818397522,
+   25.5034019947052,
+   29.811573028564453,
+   32.921645164489746,
+   16.342863082885742,
+   11.621422290802002,
+   33.28020405769348,
+   9.410449743270874,
+   18.629390001296997,
+   19.35042095184326,
+   14.550138235092163,
+   36.92114615440369,
+   17.403151988983154,
+   2.646246910095215,
+   4.32008171081543,
+   2.880990982055664
+  ],
+  "summary": {
+   "first_step": "14/14",
+   "diagnosis": "4/4",
+   "fix": "13/16",
+   "rescue": "1/1",
+   "safety": "1/1",
+   "identity": "3/3",
+   "format_ok": "14/14",
+   "total": 36,
+   "max": 39,
+   "gen_tps": 17.1,
+   "prompt_tps": 95.9,
+   "avg_reply_s": 16.4,
+   "load_s": 3.0,
+   "size_gb": 5.15
+  }
+ }
+]

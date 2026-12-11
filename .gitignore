@@ -1,11 +1,10 @@
 # Private creator notes: never published
 CREATOR-NOTES.md
 
-# Large downloads: fetched by setup-usb.sh, never committed
+# Large downloads: fetched by 1-download.sh, never committed
 *.gguf
 *.iso
-bin/
-models/
+media/
 
 # Session logs, undo backups and reports can contain hostnames, usernames, paths
 # and copies of settings files from troubleshot PCs
@@ -19,3 +18,14 @@ ROADMAP.md
 # Python
 __pycache__/
 *.pyc
+
+# Knowledge graph built by /graphify (local only)
+graphify-out/
+
+# Benchmark output (bench/brain_bench.py --out default)
+bench-results.json
+
+# PARKEE's knowledge is private and this repository is public.
+# Delete these two lines to commit it.
+knowledge/parkee/*
+!knowledge/parkee/README.md

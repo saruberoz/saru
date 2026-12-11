@@ -1,7 +1,10 @@
-"""Offline fix guides for Willy.
+"""Offline fix guides for Saru.
 
-Small Markdown guides in willy/knowledge/ hold proven checks and fixes for
-common Linux problems. Before Willy answers, the guides that best match the
+Small Markdown guides in saru/knowledge/ hold proven checks and fixes:
+general_linux/ for any Linux PC, and one folder per application (for example
+parkee/). An application folder may also hold profile.md, a short description
+of the application that Saru always reads. Files and folders starting with "_"
+or "." and README.md files are not loaded. Before Saru answers, the guides that best match the
 problem (or an error in a command's output) are attached to that message, so
 the brain follows tested steps instead of guessing.
 
@@ -44,10 +47,19 @@ def tokenize(text):
     return out
 
 
+PROFILE = "profile.md"
+
+
+def _loadable(name):
+    return not name.startswith((".", "_")) and name.lower() != "readme.md"
+
+
 class Guide(object):
-    def __init__(self, path, text):
+    def __init__(self, path, text, rel=None):
         self.path = path
-        self.id = os.path.splitext(os.path.basename(path))[0]
+        self.name = os.path.splitext(os.path.basename(path))[0]
+        self.id = os.path.splitext(rel or os.path.basename(path))[0].replace(os.sep, "/")
+        self.group = self.id.split("/")[0] if "/" in self.id else ""
         lines = text.strip().splitlines()
         self.title = lines[0].lstrip("# ").strip() if lines else self.id
         self.keywords = ""
@@ -69,18 +81,27 @@ class Guide(object):
 
 
 class Knowledge(object):
-    def __init__(self, directory, max_chars=2600):
+    def __init__(self, directory, max_chars=2600, profile_chars=1500):
         self.guides = []
+        self.profiles = []  # (application folder, text)
         self.max_chars = max_chars
+        self.profile_chars = profile_chars
         if directory and os.path.isdir(directory):
-            for name in sorted(os.listdir(directory)):
-                if name.endswith(".md"):
-                    path = os.path.join(directory, name)
+            for root, dirs, files in os.walk(directory):
+                dirs[:] = sorted(d for d in dirs if _loadable(d))
+                # A Mac writes binary "._name.md" files onto FAT/exFAT sticks; _loadable skips them.
+                for name in sorted(f for f in files if f.endswith(".md") and _loadable(f)):
+                    path = os.path.join(root, name)
+                    rel = os.path.relpath(path, directory)
                     try:
                         with open(path, encoding="utf-8") as fh:
-                            self.guides.append(Guide(path, fh.read()))
+                            text = fh.read()
                     except OSError:
                         continue
+                    if name == PROFILE and root != directory:
+                        self.profiles.append((os.path.basename(root), text.strip()))
+                    else:
+                        self.guides.append(Guide(path, text, rel))
         n = len(self.guides)
         self.avg_len = (sum(g.length for g in self.guides) / n) if n else 1.0
         df = {}
@@ -91,6 +112,15 @@ class Knowledge(object):
 
     def __len__(self):
         return len(self.guides)
+
+    def profiles_text(self):
+        """Application profiles for Saru's system snapshot, each cut to profile_chars."""
+        parts = []
+        for app, text in self.profiles:
+            if len(text) > self.profile_chars:
+                text = text[:self.profile_chars].rsplit("\n", 1)[0] + "\n..."
+            parts.append("### Application on this site: %s\n%s" % (app, text))
+        return "\n\n" + "\n\n".join(parts) if parts else ""
 
     def search(self, text, k=2, min_score=3.5):
         """Return up to k (score, guide) pairs, best first, above min_score."""
@@ -116,7 +146,7 @@ class Knowledge(object):
         picks = [(s, g) for s, g in self.search(text, k=k, min_score=min_score) if g.id not in seen]
         if not picks:
             return "", []
-        parts = ["\n\n[Willy fix guides: proven steps for this kind of problem. Follow them when "
+        parts = ["\n\n[Saru fix guides: proven steps for this kind of problem. Follow them when "
                  "they fit; say so if they don't.]"]
         for _, g in picks:
             seen.add(g.id)

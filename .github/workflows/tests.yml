@@ -22,10 +22,37 @@ jobs:
       - name: Shell scripts parse
         run: |
           bash -n start.sh
-          bash -n setup-usb.sh
+          bash -n 1-download.sh
+          bash -n 2-format-stick.sh
+          bash -n 3-copy-saru.sh
+          sh -n autorun.sh
+      - name: Stick builder dry run
+        run: |
+          bash 1-download.sh --rescue --dry-run
+          bash 1-download.sh --type b --dry-run
+          mkdir -p "$RUNNER_TEMP/stick"
+          bash 3-copy-saru.sh "$RUNNER_TEMP/stick" small --dry-run
+
+  macos:
+    # Sticks can be built on a Mac (Saru itself runs on Linux), so check the stick builder there.
+    name: stick builder (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Shell scripts parse (macOS bash 3.2)
+        run: |
+          /bin/bash -n 1-download.sh
+          /bin/bash -n 2-format-stick.sh
+          /bin/bash -n 3-copy-saru.sh
+      - name: Stick builder dry run
+        run: |
+          /bin/bash 1-download.sh --rescue --dry-run
+          /bin/bash 1-download.sh --type b --dry-run
+          mkdir -p "$RUNNER_TEMP/stick"
+          /bin/bash 3-copy-saru.sh "$RUNNER_TEMP/stick" small --dry-run
 
   old-python:
-    # Willy runs on older Linux PCs too, so keep testing an old Python.
+    # Saru runs on older Linux PCs too, so keep testing an old Python.
     name: test (Python 3.8, older Linux)
     runs-on: ubuntu-latest
     container: python:3.8-slim

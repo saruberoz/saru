@@ -2,7 +2,7 @@
 Keywords: login loop can't log in back to login screen gdm lightdm sddm session crashes desktop won't start xauthority iceauthority home permissions disk full gnome extensions tty ctrl+alt+f3
 
 ## Get a text login first
-Press **Ctrl+Alt+F3**, log in with your username and password, and start Willy there: `bash /media/$USER/*/willy/start.sh`. Ctrl+Alt+F1 or F2 goes back to the login screen.
+Press **Ctrl+Alt+F3**, log in with your username and password, and start Saru there: `bash /media/$USER/*/saru/start.sh`. Ctrl+Alt+F1 or F2 goes back to the login screen.
 
 ## Check (read-only)
 1. Out of space? `df -h / /home` (the most common cause)

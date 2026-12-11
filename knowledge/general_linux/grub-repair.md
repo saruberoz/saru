@@ -12,12 +12,12 @@ The bootloader (GRUB) is damaged, points to a partition that moved, or was repla
 
 ## Fix
 - **UEFI PCs (most since 2013):**
-  `sudo chroot /mnt/willy-target grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu`
-  then `sudo chroot /mnt/willy-target update-grub`
+  `sudo chroot /mnt/saru-target grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu`
+  then `sudo chroot /mnt/saru-target update-grub`
 - **BIOS/legacy PCs:**
-  `sudo chroot /mnt/willy-target grub-install /dev/sdX` (whole disk)
-  then `sudo chroot /mnt/willy-target update-grub`
-- **Dual boot and Windows is missing from the menu:** enable os-prober. Add `GRUB_DISABLE_OS_PROBER=false` to `/mnt/willy-target/etc/default/grub` (back it up first), then run `update-grub` again.
+  `sudo chroot /mnt/saru-target grub-install /dev/sdX` (whole disk)
+  then `sudo chroot /mnt/saru-target update-grub`
+- **Dual boot and Windows is missing from the menu:** enable os-prober. Add `GRUB_DISABLE_OS_PROBER=false` to `/mnt/saru-target/etc/default/grub` (back it up first), then run `update-grub` again.
 - **Windows boots straight away and Linux never appears (UEFI):** the boot order changed. Pick "ubuntu" in the PC's boot menu (F12, F11 or Esc) or the UEFI settings. `sudo efibootmgr` shows the order.
 
 Then `/rescue off` and restart without the USB.
@@ -26,7 +26,7 @@ Then `/rescue off` and restart without the USB.
 Type these at the prompt itself: `ls` lists disks such as `(hd0,gpt2)`; `ls (hd0,gpt2)/` until one shows `boot/`; then `set root=(hd0,gpt2)`, `set prefix=(hd0,gpt2)/boot/grub`, `insmod normal`, `normal`. Once Linux is up, run `sudo grub-install` and `sudo update-grub` as above to make it permanent.
 
 ## If grub-install fails
-- "cannot find EFI directory": /boot/efi isn't mounted. Check `findmnt /mnt/willy-target/boot/efi`; it should come from the installed system's fstab.
+- "cannot find EFI directory": /boot/efi isn't mounted. Check `findmnt /mnt/saru-target/boot/efi`; it should come from the installed system's fstab.
 - With Secure Boot on, Ubuntu's signed GRUB (`shim-signed`, `grub-efi-amd64-signed`) is needed. These are installed by default.
 
 ## Undo notes

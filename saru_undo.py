@@ -1,10 +1,10 @@
-"""Undo for Willy: back up what a command will change, and put it back on /undo.
+"""Undo for Saru: back up what a command will change, and put it back on /undo.
 
-Before an approved "change" or "delete" command runs, Willy works out which
+Before an approved "change" or "delete" command runs, Saru works out which
 files it touches, saves them in a tar archive (tar keeps permissions and
 owners even when the archive sits on the exFAT USB stick), and records the
 step in a journal. /undo restores the most recent step. Restores also go
-through Willy's approval guardrails.
+through Saru's approval guardrails.
 
 Created by Wilson Sumanang.
 """
@@ -48,7 +48,7 @@ class Plan(object):
     def describe(self):
         lines = []
         if self.files:
-            lines.append("Undo: Willy will back up %s first." % _list(self.files))
+            lines.append("Undo: Saru will back up %s first." % _list(self.files))
         if self.created:
             lines.append("Undo: %s will be removed again on /undo." % _list(self.created))
         if self.inverse:
@@ -250,7 +250,7 @@ def plan_command(cmd, cwd="/", exists=os.path.exists, isdir=os.path.isdir):
 # --- Journal and backups -------------------------------------------------------
 
 class UndoJournal(object):
-    """Keeps backups for one Willy session. `ui` provides approve(title, cmds) -> bool,
+    """Keeps backups for one Saru session. `ui` provides approve(title, cmds) -> bool,
     run(cmd) -> (code, out) and say(text)."""
 
     def __init__(self, base_dir, ui, session_id=None):
@@ -260,7 +260,7 @@ class UndoJournal(object):
         self.entries = []
 
     def _pick_dir(self, base_dir):
-        for base in (base_dir, os.path.join(os.path.expanduser("~"), ".cache", "willy-backups"), "/tmp"):
+        for base in (base_dir, os.path.join(os.path.expanduser("~"), ".cache", "saru-backups"), "/tmp"):
             if not base:
                 continue
             path = os.path.join(base, self.session_id)

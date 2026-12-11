@@ -1,7 +1,7 @@
-"""Rescue helper for Willy: find, open and repair a PC's installed Linux.
+"""Rescue helper for Saru: find, open and repair a PC's installed Linux.
 
 Used from a live session (the rescue USB) when the PC's own Linux won't boot.
-Every command it runs is shown to the user and goes through Willy's normal
+Every command it runs is shown to the user and goes through Saru's normal
 approval guardrails first. Probing mounts are read-only and replay no journals,
 so nothing on the PC's disk changes until the user explicitly asks for repairs.
 
@@ -13,8 +13,8 @@ import os
 import re
 import shlex
 
-TARGET = "/mnt/willy-target"
-PROBE = "/mnt/willy-probe"
+TARGET = "/mnt/saru-target"
+PROBE = "/mnt/saru-probe"
 LINUX_FS = {"ext4", "ext3", "ext2", "btrfs", "xfs", "f2fs", "jfs"}
 BTRFS_ROOT_SUBVOLS = ["", "@", "root", "@rootfs", "rootfs"]
 
@@ -38,7 +38,7 @@ def parse_lsblk(json_text):
     """Flatten `lsblk -J -b -o NAME,PATH,SIZE,FSTYPE,MOUNTPOINT,TYPE,LABEL,UUID,TRAN,RM`.
 
     Each entry gets the parent disk's transport/removable flags and a
-    `ventoy_disk` flag when the disk holds the Willy/Ventoy stick itself.
+    `ventoy_disk` flag when the disk holds the Saru/Ventoy stick itself.
     """
     data = json.loads(json_text)
     flat = []
@@ -226,21 +226,21 @@ class Rescue(object):
                 linux, _, _ = find_candidates(devices)
 
         if not linux:
-            self.ui.say("Willy didn't find any Linux system on this PC's disks.")
+            self.ui.say("Saru didn't find any Linux system on this PC's disks.")
             return None
 
         found = self._probe(linux)
         if not found:
-            self.ui.say("Willy found Linux partitions but none of them holds an installed system "
+            self.ui.say("Saru found Linux partitions but none of them holds an installed system "
                         "(no /etc/os-release).")
             return None
 
         choice = found[0]
         if len(found) > 1:
-            self.ui.say("Willy found more than one installed Linux:")
+            self.ui.say("Saru found more than one installed Linux:")
             for i, f in enumerate(found, 1):
                 self.ui.say("  %d) %s on %s (%s)" % (i, f["pretty"], f["device"], human_size(f["size"])))
-            pick = self.ui.ask("  Which one should Willy open? [1-%d, Enter to cancel]: " % len(found))
+            pick = self.ui.ask("  Which one should Saru open? [1-%d, Enter to cancel]: " % len(found))
             if not pick.isdigit() or not 1 <= int(pick) <= len(found):
                 self.ui.say("Cancelled. Nothing was mounted.")
                 return None
@@ -253,9 +253,9 @@ class Rescue(object):
     def _unlock(self, locked, lvm):
         changed = False
         for dev in locked:
-            name = "willy-crypt-" + os.path.basename(dev["path"])
+            name = "saru-crypt-" + os.path.basename(dev["path"])
             self.ui.say("An encrypted partition was found at %s (%s). To look inside it, it has to "
-                        "be unlocked with its passphrase. You type the passphrase yourself; Willy "
+                        "be unlocked with its passphrase. You type the passphrase yourself; Saru "
                         "never sees it." % (dev["path"], human_size(dev["size"])))
             cmd = "sudo cryptsetup open %s %s" % (self._q(dev["path"]), name)
             if self.ui.approve("Unlock the encrypted partition", [cmd]):
@@ -263,7 +263,7 @@ class Rescue(object):
                     changed = True
         if lvm or changed:
             cmd = "sudo vgchange -ay"
-            self.ui.say("This PC uses LVM volumes, which have to be activated before Willy can look inside.")
+            self.ui.say("This PC uses LVM volumes, which have to be activated before Saru can look inside.")
             if self.ui.approve("Activate LVM volumes (nothing on disk is changed)", [cmd]):
                 self.ui.run(cmd)
                 changed = True
@@ -271,7 +271,7 @@ class Rescue(object):
 
     def _probe(self, linux):
         cmds = ["sudo mkdir -p %s" % PROBE]
-        self.ui.say("Willy found %d Linux partition(s). To see which one is the installed system, "
+        self.ui.say("Saru found %d Linux partition(s). To see which one is the installed system, "
                     "it will open each one read-only and read /etc/os-release. Nothing on the "
                     "disk is written, and each one is closed again straight away." % len(linux))
         for e in linux:
@@ -318,12 +318,12 @@ class Rescue(object):
         if f["already_mounted"]:
             root = os.path.join(f["already_mounted"], f["subvol"]) if f["subvol"] else f["already_mounted"]
             self.target = dict(f, mountpoint=root, mounted_by_us=False)
-            self.ui.say("%s is already open at %s; Willy will use it there." % (f["pretty"], root))
+            self.ui.say("%s is already open at %s; Saru will use it there." % (f["pretty"], root))
             return True
         cmds = ["sudo mkdir -p %s" % TARGET,
                 "sudo mount -o %s %s %s" % (ro_mount_options(f["fstype"], f["subvol"]),
                                             self._q(f["device"]), TARGET)]
-        self.ui.say("Willy will open %s (%s) read-only at %s so it can read its logs and settings."
+        self.ui.say("Saru will open %s (%s) read-only at %s so it can read its logs and settings."
                     % (f["pretty"], f["device"], TARGET))
         if not self.ui.approve("Open the installed system read-only", cmds):
             return False
@@ -354,7 +354,7 @@ class Rescue(object):
             ("Crash records saved by firmware", "ls /sys/fs/pstore 2>/dev/null | head"),
         ]
         cmds = [c for _, c in checks]
-        self.ui.say("Willy will now read the installed system's logs and settings (read-only).")
+        self.ui.say("Saru will now read the installed system's logs and settings (read-only).")
         if not self.ui.approve("Read the installed system's logs", cmds):
             return None
         parts = ["Installed system: %s on %s, opened read-only at %s." % (
@@ -389,7 +389,7 @@ class Rescue(object):
                  "sudo mount -t proc proc %s/proc" % t,
                  "sudo mount --rbind /sys %s/sys" % t,
                  "sudo mount --bind /run %s/run" % t]
-        self.ui.say("To repair %s, Willy has to open it read-write and connect it to this live "
+        self.ui.say("To repair %s, Saru has to open it read-write and connect it to this live "
                     "system so repair tools (GRUB, initramfs, package manager) can run inside it. "
                     "From now on changes are real, so back up anything important first."
                     % self.target["pretty"])
@@ -413,7 +413,7 @@ class Rescue(object):
         t = self.target["mountpoint"]
         if not self.target["mounted_by_us"] and not self.repair_ready:
             self.target = None
-            self.ui.say("Done. Willy stopped using it (it was already open before /rescue).")
+            self.ui.say("Done. Saru stopped using it (it was already open before /rescue).")
             return "The installed system is no longer open in rescue mode."
         cmd = "sync; sudo umount -R %s || sudo umount -R -l %s" % (t, t)
         if not self.ui.approve("Close the installed system safely", [cmd]):

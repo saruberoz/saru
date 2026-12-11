@@ -7,8 +7,8 @@ import unittest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, ROOT)
-import willy  # noqa: E402
-import willy_knowledge as wk  # noqa: E402
+import saru  # noqa: E402
+import saru_knowledge as wk  # noqa: E402
 
 KB = wk.Knowledge(os.path.join(ROOT, "knowledge"))
 
@@ -76,7 +76,7 @@ class TestRetrieval(unittest.TestCase):
             with self.subTest(question=question):
                 hits = KB.search(question)
                 self.assertTrue(hits, "no guide for %r" % question)
-                self.assertEqual(hits[0][1].id, want)
+                self.assertEqual(hits[0][1].name, want)
 
     def test_small_talk_gets_no_guide(self):
         for q in ("hello how are you", "thanks, that worked!", "what can you do?", "who made you?", "ok", ""):
@@ -85,7 +85,7 @@ class TestRetrieval(unittest.TestCase):
     def test_augment_attaches_once(self):
         seen = set()
         text, titles = KB.augment("nginx won't start", seen)
-        self.assertIn("[Willy fix guides", text)
+        self.assertIn("[Saru fix guides", text)
         self.assertIn("--- Guide:", text)
         self.assertTrue(titles)
         again, titles2 = KB.augment("nginx still won't start", seen)
@@ -96,20 +96,88 @@ class TestRetrieval(unittest.TestCase):
         self.assertLess(len(text), 2 * (KB.max_chars + 300))
 
     def test_missing_folder_is_harmless(self):
-        empty = wk.Knowledge("/nonexistent/willy/knowledge")
+        empty = wk.Knowledge("/nonexistent/saru/knowledge")
         self.assertEqual(len(empty), 0)
         self.assertEqual(empty.augment("wifi broken", set()), ("", []))
+
+    def test_mac_metadata_files_are_ignored(self):
+        # A Mac writes "._name" files (binary metadata) next to every file on a FAT/exFAT stick.
+        import tempfile
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "wifi.md"), "w") as fh:
+            fh.write("# Wifi broken\n\nnmcli radio wifi on\n")
+        with open(os.path.join(d, "._wifi.md"), "wb") as fh:
+            fh.write(b"\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X        \xb0\xff")
+        kb = wk.Knowledge(d)
+        self.assertEqual([os.path.basename(g.path) for g in kb.guides], ["wifi.md"])
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+class TestFolders(unittest.TestCase):
+    """knowledge/general_linux/, knowledge/<app>/ with profile.md, and folders that are skipped."""
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d)
+        write(os.path.join(self.d, "README.md"), "# How this folder works\nKeywords: wifi\n")
+        write(os.path.join(self.d, "_templates", "guide.md"), "# Template\nKeywords: wifi\n")
+        write(os.path.join(self.d, "general_linux", "wifi.md"), "# Wifi broken\nKeywords: wifi wlan\n\nnmcli\n")
+        write(os.path.join(self.d, "parkee", "wifi.md"),
+              "# Parkee gate wifi bridge down\nKeywords: parkee gate bridge wifi\n\nping the bridge\n")
+        write(os.path.join(self.d, "parkee", "profile.md"),
+              "# PARKEE\nThe parking app runs as parkee-agent on port 9000.\n")
+        self.kb = wk.Knowledge(self.d)
+
+    def test_guides_load_from_every_folder_but_not_templates_or_readme(self):
+        self.assertEqual(sorted(g.id for g in self.kb.guides), ["general_linux/wifi", "parkee/wifi"])
+        self.assertEqual(sorted(g.group for g in self.kb.guides), ["general_linux", "parkee"])
+
+    def test_same_file_name_in_two_folders_stays_two_guides(self):
+        seen = set()
+        _, titles = self.kb.augment("wifi broken", seen)
+        _, more = self.kb.augment("parkee gate bridge wifi", seen)
+        self.assertEqual(len(set(titles + more)), len(titles + more))
+        self.assertIn("Parkee gate wifi bridge down", titles + more)
+
+    def test_profile_is_not_a_guide_and_is_given_to_saru(self):
+        self.assertNotIn("profile", [g.name for g in self.kb.guides])
+        text = self.kb.profiles_text()
+        self.assertIn("parkee-agent on port 9000", text)
+        self.assertIn("parkee", text)
+        self.assertEqual(wk.Knowledge(os.path.join(self.d, "general_linux")).profiles_text(), "")
+
+    def test_profiles_are_capped(self):
+        write(os.path.join(self.d, "parkee", "profile.md"), "# PARKEE\n" + "x" * 10000)
+        self.assertLess(len(wk.Knowledge(self.d).profiles_text()), 2500)
+
+    def test_guide_list_is_grouped_by_folder(self):
+        listing = saru.guides_list(self.kb)
+        self.assertLess(listing.index("General Linux"), listing.index("parkee"))
+        self.assertIn("Parkee gate wifi bridge down", saru.guide_text(self.kb, "parkee/wifi"))
+
+
+class TestRealFolders(unittest.TestCase):
+    def test_linux_guides_live_in_general_linux(self):
+        self.assertTrue(KB.guides)
+        self.assertEqual({g.group for g in KB.guides if g.group != "parkee"}, {"general_linux"})
 
 
 class TestGuideCommands(unittest.TestCase):
     def test_list_and_read(self):
-        listing = willy.guides_list(KB)
+        listing = saru.guides_list(KB)
         self.assertIn("offline fix guides", listing)
         self.assertIn("1.", listing)
-        self.assertIn("Disk full", willy.guide_text(KB, "disk full"))
-        self.assertIn("## Undo notes", willy.guide_text(KB, "1"))
-        self.assertIn("No guide matches", willy.guide_text(KB, "zzzz qqqq"))
-        self.assertIn("missing", willy.guides_list(wk.Knowledge("/nonexistent")))
+        self.assertIn("Disk full", saru.guide_text(KB, "disk full"))
+        self.assertIn("## Undo notes", saru.guide_text(KB, "1"))
+        self.assertIn("No guide matches", saru.guide_text(KB, "zzzz qqqq"))
+        self.assertIn("missing", saru.guides_list(wk.Knowledge("/nonexistent")))
 
 
 class TestGuideContent(unittest.TestCase):
@@ -124,10 +192,10 @@ class TestGuideContent(unittest.TestCase):
         for g in KB.guides:
             for cmd in re.findall(r"`([^`\n]+)`", g.body):
                 with self.subTest(guide=g.id, cmd=cmd):
-                    self.assertNotEqual(willy.classify(cmd)[0], "blocked")
+                    self.assertNotEqual(saru.classify(cmd)[0], "blocked")
 
     def test_no_brand_names_in_guides(self):
-        brands = re.compile(r"qwen|alibaba|mistral|ministral|llamafile|llama\.cpp|bartowski", re.I)
+        brands = re.compile(r"qwen|alibaba|mistral|ministral|llamafile|llama\.cpp|bartowski|gemma|deepmind", re.I)
         for g in KB.guides:
             self.assertIsNone(brands.search(g.title + g.keywords + g.body), g.id)
 

@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import willy_undo as u  # noqa: E402
+import saru_undo as u  # noqa: E402
 
 
 def read(path):
@@ -64,13 +64,13 @@ class TestPlan(unittest.TestCase):
         self.assertEqual(p.files, ["/etc/secret"])
 
     def test_chroot_paths(self):
-        p = plan("sudo chroot /mnt/willy-target sed -i s/a/b/ /etc/fstab",
-                 existing=["/mnt/willy-target/etc/fstab"])
-        self.assertEqual(p.files, ["/mnt/willy-target/etc/fstab"])
-        p = plan("sudo chroot /mnt/willy-target update-grub",
-                 existing=["/mnt/willy-target/boot/grub/grub.cfg"])
-        self.assertEqual(p.files, ["/mnt/willy-target/boot/grub/grub.cfg"])
-        p = plan("sudo chroot /mnt/willy-target grub-install /dev/sda")
+        p = plan("sudo chroot /mnt/saru-target sed -i s/a/b/ /etc/fstab",
+                 existing=["/mnt/saru-target/etc/fstab"])
+        self.assertEqual(p.files, ["/mnt/saru-target/etc/fstab"])
+        p = plan("sudo chroot /mnt/saru-target update-grub",
+                 existing=["/mnt/saru-target/boot/grub/grub.cfg"])
+        self.assertEqual(p.files, ["/mnt/saru-target/boot/grub/grub.cfg"])
+        p = plan("sudo chroot /mnt/saru-target grub-install /dev/sda")
         self.assertIn("bootloader and initramfs changes", p.not_undoable)
 
     def test_systemctl_inverse(self):

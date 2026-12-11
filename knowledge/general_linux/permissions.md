@@ -22,7 +22,7 @@ r=4, w=2, x=1, added per triple. `644` = rw-r--r-- (normal files), `755` = rwxr-
 - Shared folder for a group: `sudo chgrp <group> <folder>` and `sudo chmod 2775 <folder>`
 
 ## Never
-Don't run recursive chmod or chown on system folders (`/`, `/etc`, `/usr`, `/var`) or `chmod 777` anything; that breaks the system and security. Willy blocks the worst of these outright.
+Don't run recursive chmod or chown on system folders (`/`, `/etc`, `/usr`, `/var`) or `chmod 777` anything; that breaks the system and security. Saru blocks the worst of these outright.
 
 ## Undo notes
 /undo backs up the files' previous permissions and owners and restores them. ACL changes are removed with `setfacl -b <file>` (this removes all ACLs).

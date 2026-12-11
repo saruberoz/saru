@@ -14,7 +14,7 @@ Keywords: read-only readonly read-only file system filesystem can't save files c
 ## Fixing filesystem damage safely
 `fsck` must run while the filesystem is **not mounted**, so the root filesystem can't be checked from the running system:
 1. Back up important files first, while the disk still reads.
-2. Boot the rescue USB, start Willy, and **don't** open the system with /rescue (it must stay unmounted). If it is open, run `/rescue off` first.
+2. Boot the rescue USB, start Saru, and **don't** open the system with /rescue (it must stay unmounted). If it is open, run `/rescue off` first.
 3. Find the partition with `lsblk -f`, then `sudo fsck -f /dev/<partition>` (for example `/dev/nvme0n1p2`). Answer its questions, or add `-y` to accept all fixes.
 4. Restart normally.
 

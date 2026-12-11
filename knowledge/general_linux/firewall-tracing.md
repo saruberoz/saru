@@ -10,7 +10,7 @@ Keywords: iptables nftables nft rule counters drops which rule trace log target 
 `sudo iptables -Z INPUT` (all rules in that chain) or `sudo iptables -Z INPUT 3` (rule 3)
 
 ## Log matching packets (adds a rule; keep it narrow)
-`sudo iptables -I INPUT -p tcp --dport 443 -j LOG --log-prefix "willy-debug: "`, then read with `sudo dmesg -T | grep willy-debug`. Remove it afterwards: `sudo iptables -D INPUT -p tcp --dport 443 -j LOG --log-prefix "willy-debug: "`.
+`sudo iptables -I INPUT -p tcp --dport 443 -j LOG --log-prefix "saru-debug: "`, then read with `sudo dmesg -T | grep saru-debug`. Remove it afterwards: `sudo iptables -D INPUT -p tcp --dport 443 -j LOG --log-prefix "saru-debug: "`.
 
 ## Trace a packet through every rule
 - **nftables systems (most modern distros):** add a trace flag in a test rule, then run `sudo nft monitor trace` (you watch it, then stop with Ctrl+C).

@@ -11,7 +11,7 @@ Keywords: display screen resolution monitor black screen blank screen flicker gr
 ## Causes and fixes
 - **Resolution stuck low, or only one "Unknown display"**: no proper driver loaded (step 2 shows `vesa`, `simpledrm` or no driver). On NVIDIA: `sudo ubuntu-drivers install`, then reboot (needs internet).
 - **Wrong resolution with a working driver**: choose it in Settings → Displays. On X11 you can test with `xrandr --output <name> --mode 1920x1080`.
-- **Black screen after an NVIDIA driver update**: from the GRUB menu, boot the previous kernel, or press `e` and add `nomodeset` to the `linux` line to boot once with basic graphics. Then reinstall the driver: `sudo apt purge 'nvidia-*' 'libnvidia-*'` followed by `sudo ubuntu-drivers install`. If the PC won't reach a desktop at all, use rescue mode: `/rescue`, `/rescue repair`, then run those commands with `sudo chroot /mnt/willy-target …`.
+- **Black screen after an NVIDIA driver update**: from the GRUB menu, boot the previous kernel, or press `e` and add `nomodeset` to the `linux` line to boot once with basic graphics. Then reinstall the driver: `sudo apt purge 'nvidia-*' 'libnvidia-*'` followed by `sudo ubuntu-drivers install`. If the PC won't reach a desktop at all, use rescue mode: `/rescue`, `/rescue repair`, then run those commands with `sudo chroot /mnt/saru-target …`.
 - **External monitor not detected**: try another cable or port. Check the monitor appears in `xrandr` (X11) or Settings → Displays. With hybrid graphics, the HDMI port is often wired to the NVIDIA card, so its driver must be working.
 - **Flicker or tearing on Intel/AMD**: usually fixed by kernel and Mesa updates. `sudo apt update && sudo apt upgrade`.
 
